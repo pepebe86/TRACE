@@ -151,7 +151,9 @@ def create_kontext_db(db_path: Path) -> list[tuple]:
             summary TEXT,
             tags TEXT,
             personen TEXT,
-            projekt TEXT
+            projekt TEXT,
+            fakten TEXT,
+            indexiert_am TEXT
         );
 
         CREATE TABLE onenote (
@@ -168,12 +170,14 @@ def create_kontext_db(db_path: Path) -> list[tuple]:
 
         CREATE TABLE bilder_beschreibungen (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            bild_pfad TEXT UNIQUE,
+            dateiname TEXT,
+            pfad TEXT UNIQUE,
             quelle TEXT,
             quelle_id INTEGER,
             beschreibung TEXT,
             tags TEXT,
-            erstellt TEXT
+            groesse_kb INTEGER DEFAULT 0,
+            erstellt_am TEXT
         );
 
         CREATE TABLE embeddings (
@@ -286,7 +290,7 @@ def create_kontext_db(db_path: Path) -> list[tuple]:
             date_str, sender[0], sender[1], subject, body, month_str,
             is_read, has_att, summary, tags, projekt, i
         ))
-        archiv_mails.append((i, subject, body, sender[0], date_str))
+        archiv_mails.append((i, i, subject, body, sender[0], date_str))
 
     cur.executemany("""
         INSERT INTO mails (date, sender_name, sender_email, subject, body, month, is_read, has_attachments, summary, tags, projekt, archiv_id)
@@ -308,12 +312,12 @@ def create_kontext_db(db_path: Path) -> list[tuple]:
         tags = f"{typ},{proj_name.lower().replace(' ', '_')},{tmpl_name.lower()}"
         groesse = random.randint(18, 1450)
 
-        docs_data.append((pfad, filename, proj_ordner, typ, groesse, dt, rohtext, summary, tags, author, proj_name))
-        archiv_docs.append((i, filename, pfad, rohtext))
+        docs_data.append((pfad, filename, proj_ordner, typ, groesse, dt, rohtext, summary, tags, author, proj_name, f"Projekt: {proj_name}, Autor: {author}", dt))
+        archiv_docs.append((i, i, filename, pfad, rohtext))
 
     cur.executemany("""
-        INSERT INTO dokumente (pfad, dateiname, ordner, typ, groesse_kb, geaendert, rohtext, summary, tags, personen, projekt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO dokumente (pfad, dateiname, ordner, typ, groesse_kb, geaendert, rohtext, summary, tags, personen, projekt, fakten, indexiert_am)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, docs_data)
 
     # 24 Kalendertermine
@@ -407,6 +411,7 @@ def create_archiv_db(db_path: Path, archiv_mails: list[tuple], archiv_docs: list
     cur.executescript("""
         CREATE TABLE mails_volltext (
             id INTEGER PRIMARY KEY,
+            mail_id INTEGER,
             subject TEXT,
             body TEXT,
             sender_name TEXT,
@@ -415,6 +420,7 @@ def create_archiv_db(db_path: Path, archiv_mails: list[tuple], archiv_docs: list
 
         CREATE TABLE dokumente_volltext (
             id INTEGER PRIMARY KEY,
+            dokument_id INTEGER,
             dateiname TEXT,
             pfad TEXT,
             rohtext TEXT
@@ -432,8 +438,8 @@ def create_archiv_db(db_path: Path, archiv_mails: list[tuple], archiv_docs: list
         CREATE VIRTUAL TABLE fts_onenote USING fts5(notizbuch, seite, inhalt, content='onenote_volltext', content_rowid='id');
     """)
 
-    cur.executemany("INSERT INTO mails_volltext (id, subject, body, sender_name, date) VALUES (?, ?, ?, ?, ?)", archiv_mails)
-    cur.executemany("INSERT INTO dokumente_volltext (id, dateiname, pfad, rohtext) VALUES (?, ?, ?, ?)", archiv_docs)
+    cur.executemany("INSERT INTO mails_volltext (id, mail_id, subject, body, sender_name, date) VALUES (?, ?, ?, ?, ?, ?)", archiv_mails)
+    cur.executemany("INSERT INTO dokumente_volltext (id, dokument_id, dateiname, pfad, rohtext) VALUES (?, ?, ?, ?, ?)", archiv_docs)
 
     cur.execute("INSERT INTO fts_mails(fts_mails) VALUES('rebuild')")
     cur.execute("INSERT INTO fts_dokumente(fts_dokumente) VALUES('rebuild')")
