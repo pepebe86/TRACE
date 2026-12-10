@@ -73,7 +73,8 @@ def get_db():
     conn = sqlite3.connect(str(DB_PATH), timeout=10)
     conn.row_factory = sqlite3.Row
     conn.enable_load_extension(True)
-    sqlite_vss.load(conn)
+    if sqlite_vss is not None:
+        sqlite_vss.load(conn)
     return conn
 
 
@@ -523,13 +524,14 @@ def do_project(name: str, list_all: bool) -> str:
                     projects.append({"name": d.name, "quelle": ".ME/projects", "beschreibung": desc})
         
         # ~/KIRO/ Top-Level-Ordner mit README
-        for d in KIRO_DIR.iterdir():
-            if d.is_dir() and not d.name.startswith(".") and d.name != "Kontexte" and d.name != "mcp-servers":
-                readme = d / "README.md"
-                if readme.exists():
-                    lines = readme.read_text(encoding="utf-8", errors="ignore").split("\n")
-                    desc = " ".join(l for l in lines[:5] if l.strip() and not l.startswith("#"))[:200]
-                    projects.append({"name": d.name, "quelle": "KIRO/", "beschreibung": desc})
+        if KIRO_DIR.exists():
+            for d in KIRO_DIR.iterdir():
+                if d.is_dir() and not d.name.startswith(".") and d.name != "Kontexte" and d.name != "mcp-servers":
+                    readme = d / "README.md"
+                    if readme.exists():
+                        lines = readme.read_text(encoding="utf-8", errors="ignore").split("\n")
+                        desc = " ".join(l for l in lines[:5] if l.strip() and not l.startswith("#"))[:200]
+                        projects.append({"name": d.name, "quelle": "KIRO/", "beschreibung": desc})
         
         return json.dumps(projects, ensure_ascii=False, indent=2)
     
@@ -549,11 +551,12 @@ def do_project(name: str, list_all: bool) -> str:
                         results[f"me_{f.name}"] = f.read_text(encoding="utf-8", errors="ignore")[:3000]
     
     # 2. Suche in ~/KIRO/ Ordnern
-    for d in KIRO_DIR.iterdir():
-        if d.is_dir() and name_lower in d.name.lower().replace("_", "-"):
-            readme = d / "README.md"
-            if readme.exists():
-                results["projekt_readme"] = readme.read_text(encoding="utf-8", errors="ignore")[:5000]
+    if KIRO_DIR.exists():
+        for d in KIRO_DIR.iterdir():
+            if d.is_dir() and name_lower in d.name.lower().replace("_", "-"):
+                readme = d / "README.md"
+                if readme.exists():
+                    results["projekt_readme"] = readme.read_text(encoding="utf-8", errors="ignore")[:5000]
             # Package.json für Tech-Stack
             pkg = d / "package.json"
             if pkg.exists():

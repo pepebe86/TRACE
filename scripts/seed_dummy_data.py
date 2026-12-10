@@ -171,6 +171,7 @@ def create_kontext_db(db_path: Path) -> list[tuple]:
         CREATE TABLE bilder_beschreibungen (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             dateiname TEXT,
+            ordner TEXT,
             pfad TEXT UNIQUE,
             quelle TEXT,
             quelle_id INTEGER,
@@ -208,6 +209,7 @@ def create_kontext_db(db_path: Path) -> list[tuple]:
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             person TEXT UNIQUE,
             cluster_id INTEGER,
+            cluster_name TEXT,
             zentralitaet REAL
         );
 
@@ -216,6 +218,8 @@ def create_kontext_db(db_path: Path) -> list[tuple]:
             cluster_id INTEGER UNIQUE,
             label TEXT,
             keywords TEXT,
+            size INTEGER DEFAULT 0,
+            trend TEXT DEFAULT 'stabil',
             doc_count INTEGER DEFAULT 0
         );
 
@@ -379,21 +383,22 @@ def create_kontext_db(db_path: Path) -> list[tuple]:
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, kanten)
 
+    cluster_names = {1: "Architektur & API", 2: "Cloud & Infrastruktur", 3: "Security & Governance"}
     cur.executemany("""
-        INSERT INTO graph_cluster (person, cluster_id, zentralitaet)
-        VALUES (?, ?, ?)
+        INSERT INTO graph_cluster (person, cluster_id, cluster_name, zentralitaet)
+        VALUES (?, ?, ?, ?)
     """, [
-        (c[0], (i % 3) + 1, round(random.uniform(0.45, 0.95), 2))
+        (c[0], (i % 3) + 1, cluster_names[(i % 3) + 1], round(random.uniform(0.45, 0.95), 2))
         for i, c in enumerate(CONTACTS)
     ])
 
     cur.executemany("""
-        INSERT INTO topics (cluster_id, label, keywords, doc_count)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO topics (cluster_id, label, keywords, size, trend, doc_count)
+        VALUES (?, ?, ?, ?, ?, ?)
     """, [
-        (1, "API & Plattform-Architektur", "api,gateway,aurora,spec,mcp", 18),
-        (2, "Cloud Migration & Infrastruktur", "cloud,migration,cluster,lasttest,dns", 16),
-        (3, "Security, Budget & Governance", "security,mtls,budget,q4,dsgvo", 16),
+        (1, "API & Plattform-Architektur", "api,gateway,aurora,spec,mcp", 18, "steigend", 18),
+        (2, "Cloud Migration & Infrastruktur", "cloud,migration,cluster,lasttest,dns", 16, "stabil", 16),
+        (3, "Security, Budget & Governance", "security,mtls,budget,q4,dsgvo", 16, "steigend", 16),
     ])
 
     conn.commit()
