@@ -21,8 +21,9 @@ from fastapi.responses import HTMLResponse, FileResponse
 import uvicorn
 
 # --- Pfade ---
-DB_PATH = Path.home() / "Documents" / "TRACE" / "data" / "kontext.db"
-ARCHIV_PATH = Path.home() / "Documents" / "TRACE" / "data" / "kontext_archiv.db"
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+DB_PATH = BASE_DIR / "data" / "kontext.db"
+ARCHIV_PATH = BASE_DIR / "data" / "kontext_archiv.db"
 UI_DIR = Path(__file__).parent
 
 app = FastAPI(title="TRACE UI", version="1.0.0")

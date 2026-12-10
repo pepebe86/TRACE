@@ -19,15 +19,19 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import httpx
-import sqlite_vss
+try:
+    import sqlite_vss
+except ImportError:
+    sqlite_vss = None
 from mcp.server import MCPServer
 from mcp.server.stdio import stdio_server
 from mcp.server.lowlevel import Server
 import mcp.types as types
 
 # --- Pfade ---
-DB_PATH = Path.home() / "Documents" / "TRACE" / "data" / "kontext.db"
-ARCHIV_PATH = Path.home() / "Documents" / "TRACE" / "data" / "kontext_archiv.db"
+BASE_DIR = Path(__file__).resolve().parent.parent
+DB_PATH = BASE_DIR / "data" / "kontext.db"
+ARCHIV_PATH = BASE_DIR / "data" / "kontext_archiv.db"
 EMBEDDING_ENDPOINT = "http://127.0.0.1:4711/v1/embeddings"
 EMBEDDING_MODEL = "bge-m3"
 LLM_ENDPOINT = "http://127.0.0.1:4711/v1/chat/completions"
