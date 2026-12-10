@@ -58,7 +58,7 @@ def main():
                 if von:
                     active_authors.add(von)
                 # Eigene Nachrichten markieren
-                if "binnewerg" in von.lower() or "peter-paul" in von.lower() or "peter paul" in von.lower():
+                if "example" in von.lower() or "example-user" in von.lower() or "peter paul" in von.lower():
                     my_messages.append(f"[{zeit}] {text}")
 
         volltext = "\n".join(msg_lines)

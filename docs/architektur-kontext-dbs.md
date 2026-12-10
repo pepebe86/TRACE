@@ -256,7 +256,7 @@ Scripts:
 7. ✅ `trace_image` – sucht Bilder/Grafiken nach Vision-Beschreibung
 8. ✅ Transcripts (35 Meeting-Aufzeichnungen) indexiert und durchsuchbar
 9. ✅ Reverse-VNC-Tunnel als LaunchAgent (persistent nach Reboot)
-10. Pfad: `/Users/peter-paulbinnewerg/KIRO/mcp-servers/trace-server/`
+10. Pfad: `/path/to/trace/mcp-server/`
 11. Kompatibel mit jedem MCP-fähigen Client (Kiro, Claude, Cursor, etc.)
 
 ---

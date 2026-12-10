@@ -10,7 +10,7 @@ import time
 import os
 from pathlib import Path
 
-VENV_PYTHON = "/Users/peter-paulbinnewerg/KIRO/mcp-servers/trace-server/.venv/bin/python"
+VENV_PYTHON = "/path/to/trace/mcp-server/.venv/bin/python"
 SCRIPTS_DIR = Path(__file__).parent
 
 def is_running(script_name):

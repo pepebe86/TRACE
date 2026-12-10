@@ -7,7 +7,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>/bin/bash</string>
-        <string>/Users/peter-paulbinnewerg/KIRO/mcp-servers/outlook-server/weekly_enrichment.sh</string>
+        <string>/path/to/trace/pipeline/weekly_enrichment.sh</string>
     </array>
     <key>StartCalendarInterval</key>
     <dict>
@@ -19,13 +19,13 @@
         <integer>0</integer>
     </dict>
     <key>StandardOutPath</key>
-    <string>/Users/peter-paulbinnewerg/KIRO/Kontexte/tageskontext/weekly_enrichment.log</string>
+    <string>/path/to/trace/data/tageskontext/weekly_enrichment.log</string>
     <key>StandardErrorPath</key>
-    <string>/Users/peter-paulbinnewerg/KIRO/Kontexte/tageskontext/weekly_enrichment_err.log</string>
+    <string>/path/to/trace/data/tageskontext/weekly_enrichment_err.log</string>
     <key>EnvironmentVariables</key>
     <dict>
         <key>HOME</key>
-        <string>/Users/peter-paulbinnewerg</string>
+        <string>/home/user</string>
         <key>PATH</key>
         <string>/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin</string>
     </dict>

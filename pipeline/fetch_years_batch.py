@@ -19,7 +19,7 @@ for year in years:
     # Token refreshen
     subprocess.run([PYTHON, "-c", """
 import asyncio, sys
-sys.path.insert(0, '/Users/peter-paulbinnewerg/KIRO/mcp-servers/outlook-server')
+sys.path.insert(0, '/path/to/trace/pipeline')
 from o365_token_manager import get_token
 async def r():
     t, c = await get_token(headless=True)
@@ -43,7 +43,7 @@ print(f"📎 Hole Attachments (seit 2019-01-01)...")
 print(f"{'='*50}")
 subprocess.run([PYTHON, "-c", """
 import asyncio, sys
-sys.path.insert(0, '/Users/peter-paulbinnewerg/KIRO/mcp-servers/outlook-server')
+sys.path.insert(0, '/path/to/trace/pipeline')
 from o365_token_manager import get_token
 async def r():
     t, c = await get_token(headless=True)

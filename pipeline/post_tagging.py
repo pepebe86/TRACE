@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 DB_PATH = Path.home() / "Documents" / "TRACE" / "data" / "kontext.db"
-VENV_PYTHON = "/Users/peter-paulbinnewerg/KIRO/mcp-servers/trace-server/.venv/bin/python"
+VENV_PYTHON = "/path/to/trace/mcp-server/.venv/bin/python"
 SCRIPTS_DIR = Path(__file__).parent
 
 

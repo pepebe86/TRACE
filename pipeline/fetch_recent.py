@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from o365_token_manager import get_token, load_cached_token, token_is_valid
 
 SCRIPT_DIR = Path(__file__).parent
-MY_EMAIL = "peter-paul.binnewerg@deutschebahn.com"
+MY_EMAIL = "user@example.com"
 
 
 def business_days_ago(n):

@@ -15,7 +15,7 @@ kontext.db + kontext_archiv.db
 ## Starten
 
 ```bash
-cd /Users/peter-paulbinnewerg/KIRO/mcp-servers/trace-server
+cd /path/to/trace/mcp-server
 .venv/bin/python ui/app.py
 # → http://localhost:8080
 ```

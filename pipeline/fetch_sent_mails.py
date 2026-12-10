@@ -86,7 +86,7 @@ def import_to_db(mails: list[dict]) -> int:
             conn.execute("""
                 INSERT OR IGNORE INTO mails (date, sender_name, sender_email, subject, body, month, is_read, has_attachments)
                 VALUES (?, ?, ?, ?, ?, ?, 1, ?)
-            """, (date, MY_NAME, "peter-paul.binnewerg@deutschebahn.com", subject,
+            """, (date, MY_NAME, "user@example.com", subject,
                   preview[:200], date[:7], int(item.get("HasAttachments", False))))
 
             # Prüfen ob eingefügt

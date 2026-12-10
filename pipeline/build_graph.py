@@ -28,7 +28,7 @@ from itertools import combinations
 
 DB_PATH = Path.home() / "Documents" / "TRACE" / "data" / "kontext.db"
 MY_NAME = "Peter-Paul Binnewerg"
-MY_NAMES = {"peter-paul binnewerg", "binnewerg", "peter-paul"}
+MY_NAMES = {"example user", "example", "example-user"}
 
 
 def get_db():

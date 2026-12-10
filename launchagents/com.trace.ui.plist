@@ -6,18 +6,18 @@
     <string>com.trace.ui</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/Users/peter-paulbinnewerg/KIRO/mcp-servers/trace-server/.venv/bin/python</string>
-        <string>/Users/peter-paulbinnewerg/KIRO/mcp-servers/trace-server/ui/app.py</string>
+        <string>/path/to/trace/mcp-server/.venv/bin/python</string>
+        <string>/path/to/trace/mcp-server/ui/app.py</string>
     </array>
     <key>WorkingDirectory</key>
-    <string>/Users/peter-paulbinnewerg/KIRO/mcp-servers/trace-server</string>
+    <string>/path/to/trace/mcp-server</string>
     <key>RunAtLoad</key>
     <true/>
     <key>KeepAlive</key>
     <true/>
     <key>StandardOutPath</key>
-    <string>/Users/peter-paulbinnewerg/KIRO/Kontexte/tageskontext/trace_ui.log</string>
+    <string>/path/to/trace/data/tageskontext/trace_ui.log</string>
     <key>StandardErrorPath</key>
-    <string>/Users/peter-paulbinnewerg/KIRO/Kontexte/tageskontext/trace_ui_error.log</string>
+    <string>/path/to/trace/data/tageskontext/trace_ui_error.log</string>
 </dict>
 </plist>

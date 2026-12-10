@@ -13,7 +13,7 @@ if [ "$DAY_OF_WEEK" -ge 6 ]; then
     exit 0
 fi
 
-REMOTE="peter-paulbinnewerg@192.168.178.56"
+REMOTE="user@localhost"
 LOG="$HOME/KIRO/Kontexte/tageskontext/weekly_dokumente.log"
 
 echo "$(date) – Triggere Weekly Dokumente auf Mac Mini..." > "$LOG"

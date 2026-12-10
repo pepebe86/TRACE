@@ -65,7 +65,7 @@ def import_mails(items: list[dict], is_sent: bool) -> int:
         if is_sent:
             date = item.get("SentDateTime", "")
             sender_name = "Peter-Paul Binnewerg"
-            sender_email = "peter-paul.binnewerg@deutschebahn.com"
+            sender_email = "user@example.com"
         else:
             date = item.get("ReceivedDateTime", "")
             from_data = item.get("From", {}).get("EmailAddress", {})

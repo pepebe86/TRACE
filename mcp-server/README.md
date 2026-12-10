@@ -22,7 +22,7 @@ als saubere MCP-Tools bereit. Kiro nutzt diese Tools statt roher sqlite3-Befehle
 
 ### 1. Abhängigkeiten (bereits installiert)
 ```bash
-cd /Users/peter-paulbinnewerg/KIRO/mcp-servers/trace-server
+cd /path/to/trace/mcp-server
 ~/.local/bin/uv add "mcp[cli]" pydantic-settings
 ```
 
@@ -33,7 +33,7 @@ In `.kiro/settings/mcp.json`:
 {
   "mcpServers": {
     "trace": {
-      "command": "/Users/peter-paulbinnewerg/KIRO/mcp-servers/trace-server/run.sh",
+      "command": "/path/to/trace/mcp-server/run.sh",
       "args": [],
       "disabled": false,
       "autoApprove": ["trace_search", "trace_person", "trace_document", "trace_mail", "trace_calendar", "trace_stats"]
@@ -52,7 +52,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":
 - **kontext.db** (~60 MB): Summaries, Tags, Kontakte, Kalender
 - **kontext_archiv.db** (~220 MB): Volle Texte + FTS5-Index
 
-Pfad: `/Users/peter-paulbinnewerg/KIRO/Kontexte/`
+Pfad: `/path/to/trace/data/`
 
 ## Beispiel-Nutzung (im Chat)
 

@@ -29,7 +29,7 @@ fi
 DIR="$(cd "$(dirname "$0")" && pwd)"
 PYTHON="/usr/bin/python3"
 LOG="$HOME/KIRO/Kontexte/tageskontext/daily_kontext.log"
-REMOTE="peter-paulbinnewerg@192.168.178.56"
+REMOTE="user@localhost"
 REMOTE_TRACE="~/Documents/TRACE"
 STAGING_DIR="$HOME/KIRO/Kontexte/tageskontext/.staging"
 

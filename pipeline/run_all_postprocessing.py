@@ -21,7 +21,7 @@ try:
 except Exception:
     _CENTRAL_MODEL = "Qwen3.6-35B-A3B-oQ4e-MTP"  # Fallback
 
-VENV_PYTHON = "/Users/peter-paulbinnewerg/KIRO/mcp-servers/trace-server/.venv/bin/python"
+VENV_PYTHON = "/path/to/trace/mcp-server/.venv/bin/python"
 SYS_PYTHON = "/usr/bin/python3"
 SCRIPTS_DIR = Path(__file__).parent
 DB_PATH = Path.home() / "Documents" / "TRACE" / "data" / "kontext.db"

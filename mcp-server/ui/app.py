@@ -5,7 +5,7 @@ Web-Dashboard für die TRACE Kontext-Engine.
 Stellt REST-API bereit für Suche, Stats, Kalender, Personen, Bilder.
 
 Start:
-    cd /Users/peter-paulbinnewerg/KIRO/mcp-servers/trace-server
+    cd /path/to/trace/mcp-server
     .venv/bin/python ui/app.py
 
 Dann: http://localhost:8080
@@ -700,11 +700,11 @@ async def run_cron(job: str):
     import subprocess
     
     jobs = {
-        "daily": "/Users/peter-paulbinnewerg/KIRO/mcp-servers/outlook-server/daily_kontext.sh",
-        "weekly-docs": "/Users/peter-paulbinnewerg/KIRO/mcp-servers/outlook-server/weekly_dokumente.sh",
-        "weekly-mails": "/Users/peter-paulbinnewerg/KIRO/mcp-servers/outlook-server/daily_kontext.sh",  # Same script
-        "tag-untagged": "/Users/peter-paulbinnewerg/KIRO/mcp-servers/outlook-server/tag_untagged_docs.py",
-        "describe-images": "/Users/peter-paulbinnewerg/KIRO/mcp-servers/outlook-server/describe_images.py",
+        "daily": "/path/to/trace/pipeline/daily_kontext.sh",
+        "weekly-docs": "/path/to/trace/pipeline/weekly_dokumente.sh",
+        "weekly-mails": "/path/to/trace/pipeline/daily_kontext.sh",  # Same script
+        "tag-untagged": "/path/to/trace/pipeline/tag_untagged_docs.py",
+        "describe-images": "/path/to/trace/pipeline/describe_images.py",
     }
     
     if job not in jobs:
@@ -714,7 +714,7 @@ async def run_cron(job: str):
     if script.endswith(".sh"):
         cmd = ["/bin/bash", script]
     else:
-        cmd = ["/Users/peter-paulbinnewerg/KIRO/mcp-servers/trace-server/.venv/bin/python3", script]
+        cmd = ["/path/to/trace/mcp-server/.venv/bin/python3", script]
     
     # Starte im Hintergrund
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
