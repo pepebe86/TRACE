@@ -191,6 +191,10 @@ def create_kontext_db(db_path: Path) -> list[tuple]:
             person_a TEXT,
             person_b TEXT,
             gewicht INTEGER DEFAULT 1,
+            mail_count INTEGER DEFAULT 0,
+            doc_count INTEGER DEFAULT 0,
+            meeting_count INTEGER DEFAULT 0,
+            themen TEXT,
             quelle TEXT,
             letzte_interaktion TEXT,
             UNIQUE(person_a, person_b, quelle)
@@ -346,19 +350,29 @@ def create_kontext_db(db_path: Path) -> list[tuple]:
 
     # Graph-Kanten & Cluster
     kanten = []
+    themen_pool = ["Projekt Aurora", "Cloud Migration", "Q4 Budget", "Zero Trust", "Data Lakehouse", "KI-Pilot"]
     for idx_a in range(len(CONTACTS)):
         for idx_b in range(idx_a + 1, len(CONTACTS)):
             if random.random() < 0.55:
+                m_cnt = random.randint(2, 20)
+                d_cnt = random.randint(0, 6)
+                mtg_cnt = random.randint(1, 8)
+                gewicht = m_cnt + d_cnt * 2 + mtg_cnt * 3
+                themen = ", ".join(random.sample(themen_pool, 2))
                 kanten.append((
                     CONTACTS[idx_a][0],
                     CONTACTS[idx_b][0],
-                    random.randint(2, 25),
+                    gewicht,
+                    m_cnt,
+                    d_cnt,
+                    mtg_cnt,
+                    themen,
                     random.choice(["mails", "kalender"]),
                     "2026-10-09",
                 ))
     cur.executemany("""
-        INSERT INTO graph_kanten (person_a, person_b, gewicht, quelle, letzte_interaktion)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO graph_kanten (person_a, person_b, gewicht, mail_count, doc_count, meeting_count, themen, quelle, letzte_interaktion)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, kanten)
 
     cur.executemany("""
