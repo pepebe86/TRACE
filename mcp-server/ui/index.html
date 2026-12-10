@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TRACE – Total Recall And Context Engine</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vis-network@9/standalone/umd/vis-network.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif; background: #0a0e1a; color: #e2e8f0; min-height: 100vh; background-image: url('/bg.jpeg'); background-size: cover; background-position: center; background-attachment: fixed; }
+        body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(10, 14, 26, 0.45); z-index: 0; }
+        
+        /* Layout */
+        .app { display: flex; min-height: 100vh; position: relative; z-index: 1; }
+        
+        /* Sidebar */
+        .sidebar { width: 220px; background: rgba(15, 20, 35, 0.7); backdrop-filter: blur(20px); border-right: 1px solid rgba(6, 182, 212, 0.15); padding: 24px 16px; display: none; flex-direction: column; position: fixed; top: 0; bottom: 0; }
+        .sidebar .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 32px; padding: 0 8px; }
+        .sidebar .logo img { width: 32px; height: 32px; }
+        .sidebar .logo span { font-size: 18px; font-weight: 700; background: linear-gradient(135deg, #06b6d4, #0ea5e9); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .sidebar nav { display: flex; flex-direction: column; gap: 4px; }
+        .sidebar nav button { background: none; border: none; color: #8b9cb5; padding: 10px 12px; cursor: pointer; font-size: 13px; border-radius: 8px; text-align: left; transition: all 0.2s; display: flex; align-items: center; gap: 10px; }
+        .sidebar nav button:hover { background: rgba(6, 182, 212, 0.08); color: #e2e8f0; }
+        .sidebar nav button.active { background: rgba(6, 182, 212, 0.12); color: #06b6d4; font-weight: 500; }
+        
+        /* Main Content */
+        .main { flex: 1; margin-left: 0; padding: 0 32px 16px; display: flex; flex-direction: column; align-items: center; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; max-width: 1100px; width: 100%; }
+        
+        /* Cards – Glass */
+        .card { background: rgba(15, 23, 42, 0.35); backdrop-filter: blur(3px); border: 1px solid rgba(6, 182, 212, 0.12); border-radius: 16px; padding: 24px; margin-bottom: 20px; transition: border-color 0.3s; }
+        .card:hover { border-color: rgba(6, 182, 212, 0.3); }
+        .card h3 { color: #06b6d4; margin-bottom: 16px; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+        
+        /* Stats Grid */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 28px; }
+        .stat-box { background: rgba(15, 23, 42, 0.3); backdrop-filter: blur(3px); border: 1px solid rgba(6, 182, 212, 0.1); border-radius: 12px; padding: 20px; text-align: center; transition: all 0.3s; }
+        .stat-box:hover { border-color: rgba(6, 182, 212, 0.3); transform: translateY(-2px); }
+        .stat-box .number { font-size: 24px; font-weight: 700; background: linear-gradient(135deg, #06b6d4, #22d3ee); -webkit-background-clip: text; -webkit-text-fill-color: transparent; white-space: nowrap; }
+        .stat-box .label { font-size: 11px; color: #64748b; margin-top: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        
+        /* Suche */
+        .search-box { display: flex; gap: 10px; margin-bottom: 28px; }
+        .search-box input { flex: 1; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(6, 182, 212, 0.2); border-radius: 12px; padding: 14px 20px; color: #e2e8f0; font-size: 15px; backdrop-filter: blur(8px); transition: border-color 0.3s; }
+        .search-box input:focus { outline: none; border-color: #06b6d4; box-shadow: 0 0 20px rgba(6, 182, 212, 0.1); }
+        .search-box button { background: linear-gradient(135deg, #06b6d4, #0891b2); border: none; border-radius: 12px; padding: 14px 24px; color: white; cursor: pointer; font-size: 14px; font-weight: 500; transition: transform 0.2s; }
+        .search-box button:hover { transform: scale(1.02); }
+        
+        /* Ergebnisse */
+        .result-item { padding: 14px 0; border-bottom: 1px solid rgba(100, 116, 139, 0.15); }
+        .result-item:last-child { border-bottom: none; }
+        .result-type { display: inline-block; font-size: 10px; padding: 3px 8px; border-radius: 6px; margin-right: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .result-type.mail { background: rgba(34, 197, 94, 0.15); color: #4ade80; }
+        .result-type.dokument { background: rgba(6, 182, 212, 0.15); color: #22d3ee; }
+        .result-type.bild { background: rgba(245, 158, 11, 0.15); color: #fbbf24; }
+        .result-title { font-weight: 600; color: #e2e8f0; }
+        .result-summary { font-size: 13px; color: #64748b; margin-top: 6px; line-height: 1.5; }
+        .result-meta { font-size: 11px; color: #475569; margin-top: 6px; }
+        
+        /* Tabellen */
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid rgba(100, 116, 139, 0.12); }
+        th { color: #64748b; font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+        
+        /* Charts */
+        .chart-container { position: relative; height: 300px; margin: 16px 0; }
+        
+        /* Changelog */
+        .changelog-item { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(100, 116, 139, 0.1); font-size: 13px; }
+        .changelog-time { color: #475569; min-width: 140px; font-family: monospace; font-size: 11px; }
+        .changelog-action { color: #e2e8f0; }
+        
+        /* Sub-Tab Navigation (Header-Menü pro Seite) */
+        .subtab-nav { position: sticky; top: 0; z-index: 10; background: rgba(10, 14, 26, 0.85); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(6, 182, 212, 0.1); padding: 12px 0; margin: -24px -32px 24px; padding-left: 32px; display: flex; gap: 6px; flex-wrap: wrap; }
+        .subtab-nav button { background: none; border: 1px solid rgba(100, 116, 139, 0.2); color: #8b9cb5; padding: 6px 14px; cursor: pointer; font-size: 12px; border-radius: 6px; transition: all 0.2s; }
+        .subtab-nav button:hover { background: rgba(6, 182, 212, 0.08); color: #e2e8f0; border-color: rgba(6, 182, 212, 0.3); }
+        .subtab-nav button.active { background: rgba(6, 182, 212, 0.12); color: #06b6d4; border-color: rgba(6, 182, 212, 0.4); font-weight: 500; }
+        
+        /* Sections innerhalb eines Tabs */
+        .tab-section { display: none; }
+        .tab-section.active { display: block; }
+
+        /* Accordion (details/summary) */
+        details.usecase { background: rgba(15, 23, 42, 0.3); border: 1px solid rgba(6, 182, 212, 0.1); border-radius: 10px; margin-bottom: 12px; transition: border-color 0.3s; }
+        details.usecase:hover { border-color: rgba(6, 182, 212, 0.25); }
+        details.usecase[open] { border-color: rgba(6, 182, 212, 0.3); }
+        details.usecase summary { padding: 14px 18px; cursor: pointer; font-size: 14px; font-weight: 600; color: #e2e8f0; list-style: none; display: flex; align-items: center; gap: 10px; }
+        details.usecase summary::-webkit-details-marker { display: none; }
+        details.usecase summary::before { content: '▸'; color: #06b6d4; font-size: 12px; transition: transform 0.2s; }
+        details.usecase[open] summary::before { transform: rotate(90deg); }
+        details.usecase summary .uc-desc { font-size: 12px; font-weight: 400; color: #64748b; margin-left: auto; }
+        details.usecase .uc-body { padding: 0 18px 18px; font-size: 13px; color: #94a3b8; line-height: 1.8; }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div style="height:16px;"></div>
+            <nav>
+                <button class="active" onclick="showTab('welcome')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Start</button>
+                <button onclick="showTab('dashboard')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg> Suche</button>
+                <button onclick="showTab('pipeline')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg> Pipeline</button>
+                <button onclick="showTab('sources')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Quellen</button>
+                <button onclick="showTab('quality')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Qualität</button>
+                <button onclick="showTab('charts')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 20V10M12 20V4M6 20v-6"/></svg> Auswertungen</button>
+                <button onclick="showTab('docs')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg> Dokumentation</button>
+            </nav>
+            <div style="margin-top:auto; padding:12px 8px; font-size:11px; color:#475569;">
+                <div style="display:flex; align-items:center; gap:6px;"><svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="#4ade80"/></svg> Verbunden</div>
+                <div style="margin-top:6px;">v1.0 – TRACE Engine</div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main">
+        <!-- WELCOME -->
+        <div id="welcome" class="tab-content active">
+            <div style="display:flex; align-items:center; justify-content:center; margin:-16px 0 60px;">
+                <img src="/logo.svg" alt="TRACE" style="width:320px;">
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; margin:0 auto; max-width:680px;">
+                <div onclick="showTabDirect('dashboard')" class="card" style="cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:10px; padding:24px 16px; text-align:center;">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                    <div>
+                        <div style="color:#e2e8f0; font-weight:600; font-size:14px;">Suche</div>
+                        <div style="color:#64748b; font-size:11px; margin-top:4px;">Mails, Dokumente, Bilder</div>
+                    </div>
+                </div>
+                <div onclick="showTabDirect('pipeline')" class="card" style="cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:10px; padding:24px 16px; text-align:center;">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="1.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                    <div>
+                        <div style="color:#e2e8f0; font-weight:600; font-size:14px;">Pipeline</div>
+                        <div style="color:#64748b; font-size:11px; margin-top:4px;">LLM-Server, Verarbeitung</div>
+                    </div>
+                </div>
+                <div onclick="showTabDirect('sources')" class="card" style="cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:10px; padding:24px 16px; text-align:center;">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="1.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <div>
+                        <div style="color:#e2e8f0; font-weight:600; font-size:14px;">Quellen</div>
+                        <div style="color:#64748b; font-size:11px; margin-top:4px;">Hinzufügen, Crons, Import</div>
+                    </div>
+                </div>
+                <div onclick="showTabDirect('quality')" class="card" style="cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:10px; padding:24px 16px; text-align:center;">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="1.5"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                    <div>
+                        <div style="color:#e2e8f0; font-weight:600; font-size:14px;">Qualität</div>
+                        <div style="color:#64748b; font-size:11px; margin-top:4px;">Coverage, DB-Status</div>
+                    </div>
+                </div>
+                <div onclick="showTabDirect('charts')" class="card" style="cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:10px; padding:24px 16px; text-align:center;">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="1.5"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+                    <div>
+                        <div style="color:#e2e8f0; font-weight:600; font-size:14px;">Auswertungen</div>
+                        <div style="color:#64748b; font-size:11px; margin-top:4px;">Themen, Projekte, Netzwerk</div>
+                    </div>
+                </div>
+                <div onclick="showTabDirect('docs')" class="card" style="cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:10px; padding:24px 16px; text-align:center;">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="1.5"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>
+                    <div>
+                        <div style="color:#e2e8f0; font-weight:600; font-size:14px;">Dokumentation</div>
+                        <div style="color:#64748b; font-size:11px; margin-top:4px;">Architektur, UseCases, MCP</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stats-grid" id="welcome-stats" style="margin-top:40px; grid-template-columns:repeat(3, 1fr); max-width:540px; margin-left:auto; margin-right:auto;"></div>
+        </div>
+
+        <!-- DASHBOARD -->
+        <div id="dashboard" class="tab-content">
+            <div class="search-box">
+                <input type="text" id="search-input" placeholder="Suche in Mails, Dokumenten, Bildern..." onkeydown="if(event.key==='Enter')doSearch()">
+                <button onclick="doSearch()">Suchen</button>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; margin:-20px 0 20px; padding-left:4px;">
+                <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:12px; color:#8b9cb5;">
+                    <input type="checkbox" id="use-llm" onchange="checkLLMAvailability()" style="accent-color:#06b6d4;"> LLM nutzen
+                </label>
+                <span id="llm-status-badge" style="font-size:11px; padding:2px 8px; border-radius:4px; display:none;"></span>
+                <select id="llm-model-select" style="display:none; background:rgba(15,23,42,0.6); border:1px solid rgba(6,182,212,0.2); border-radius:6px; padding:4px 8px; color:#e2e8f0; font-size:11px;">
+                </select>
+            </div>
+            <div id="rag-answer" style="display:none; margin-bottom:20px;">
+                <div class="card" style="border-color:rgba(6,182,212,0.3); position:relative;">
+                    <h3 style="display:flex; align-items:center; gap:8px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="1.5"><path d="M12 2a7 7 0 017 7c0 2.38-1.19 4.47-3 5.74V17a2 2 0 01-2 2h-4a2 2 0 01-2-2v-2.26C6.19 13.47 5 11.38 5 9a7 7 0 017-7z"/><path d="M10 21h4"/></svg> KI-Zusammenfassung</h3>
+                    <div id="rag-content" style="font-size:13px; color:#c8d1db; line-height:1.7;"></div>
+                    <div id="rag-sources" style="margin-top:12px; font-size:11px; color:#64748b;"></div>
+                </div>
+            </div>
+            
+            <div class="stats-grid" id="stats-grid"></div>
+            
+            <div class="card">
+                <h3>Suchergebnisse</h3>
+                <div id="search-results"><p style="color:#6e7681">Gib einen Suchbegriff ein...</p></div>
+            </div>
+            
+            <div class="card">
+                <h3>Termine diese Woche</h3>
+                <div id="calendar-list"></div>
+            </div>
+        </div>
+
+        <!-- PIPELINE -->
+        <div id="pipeline" class="tab-content">
+            <div class="card">
+                <h3>LLM-Server</h3>
+                <div id="llm-status" style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+                    <span id="llm-dot" style="width:12px; height:12px; border-radius:50%; background:#6e7681;"></span>
+                    <span id="llm-text" style="font-size:13px; color:#8b949e;">Prüfe...</span>
+                    <span id="llm-latency" style="font-size:11px; color:#6e7681; margin-left:auto;"></span>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
+                    <div style="flex:1; position:relative;">
+                        <input type="text" id="llm-url" list="llm-presets" placeholder="http://192.168.178.56:10242" style="width:100%; background:#0d1117; border:1px solid #2f3540; border-radius:6px; padding:8px 12px; color:#e7e9ea; font-size:13px;">
+                        <datalist id="llm-presets">
+                            <option value="http://192.168.178.56:10242">Mac Mini (LM Studio)</option>
+                            <option value="http://localhost:1234">Localhost LM Studio</option>
+                            <option value="http://localhost:11434">Localhost Ollama</option>
+                            <option value="http://localhost:8080">Localhost llama.cpp</option>
+                        </datalist>
+                    </div>
+                    <button onclick="testLLM()" style="background:#238636; border:none; border-radius:6px; padding:8px 14px; color:white; cursor:pointer; font-size:12px;">Testen</button>
+                    <button onclick="saveLLMConfig()" style="background:#1f6feb; border:none; border-radius:6px; padding:8px 14px; color:white; cursor:pointer; font-size:12px;">Speichern</button>
+                    <button onclick="scanNetwork()" style="background:#8957e5; border:none; border-radius:6px; padding:8px 14px; color:white; cursor:pointer; font-size:12px;" title="Netzwerk nach LLM-Servern scannen">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg> Scan
+                    </button>
+                </div>
+                <div id="llm-models" style="font-size:11px; color:#6e7681;"></div>
+                <div id="llm-scan-results" style="margin-top:8px; display:none;">
+                    <p style="font-size:11px; color:#8b949e; margin-bottom:6px;">Gefundene Server:</p>
+                    <div id="llm-scan-list" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+                </div>
+            </div>
+            <div class="card">
+                <h3>Verarbeitungs-Pipeline</h3>
+                <div style="display:flex; gap:8px; margin-bottom:16px;">
+                    <button onclick="pipelineRunAll()" style="background:linear-gradient(135deg,#238636,#2ea043); border:none; border-radius:6px; padding:10px 20px; color:white; cursor:pointer; font-size:13px; font-weight:500;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle; margin-right:6px;"><polygon points="5 3 19 12 5 21 5 3"/></svg>Alles verarbeiten
+                    </button>
+                    <button onclick="pipelineStop()" style="background:#da3633; border:none; border-radius:6px; padding:10px 16px; color:white; cursor:pointer; font-size:13px;">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle; margin-right:6px;"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>Stop
+                    </button>
+                </div>
+                <div id="pipeline-grid" style="display:grid; grid-template-columns:repeat(5, 1fr); gap:10px;"></div>
+                <div id="pipeline-model-status"></div>
+            </div>
+        </div>
+
+        <!-- QUELLEN -->
+        <div id="sources" class="tab-content">
+            <div class="subtab-nav">
+                <button class="active" onclick="showSection('sources', 'sources-add')">Hinzufügen</button>
+                <button onclick="showSection('sources', 'sources-crons')">Cron-Jobs</button>
+                <button onclick="showSection('sources', 'sources-changelog')">Changelog</button>
+            </div>
+            <div id="sources-add" class="tab-section active">
+            <div class="card">
+                <h3>Quelle manuell hinzufügen</h3>
+                <div style="display:flex; gap:16px; flex-wrap:wrap;">
+                    <div style="flex:1; min-width:280px;">
+                        <p style="font-size:12px; color:#8b949e; margin-bottom:8px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8b949e" stroke-width="1.5" style="vertical-align:middle; margin-right:4px;"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Einzelne Datei</p>
+                        <input type="text" id="file-path" placeholder="/pfad/zur/datei.pdf" onclick="openBrowser('file-path')" style="width:100%; background:#0d1117; border:1px solid #2f3540; border-radius:6px; padding:8px 12px; color:#e7e9ea; font-size:13px; margin-bottom:8px; cursor:pointer;">
+                        <button onclick="addFile()" style="background:#1f6feb; border:none; border-radius:6px; padding:6px 14px; color:white; cursor:pointer; font-size:13px;">Indexieren</button>
+                        <span id="file-result" style="margin-left:8px; font-size:12px;"></span>
+                    </div>
+                    <div style="flex:1; min-width:280px;">
+                        <p style="font-size:12px; color:#8b949e; margin-bottom:8px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8b949e" stroke-width="1.5" style="vertical-align:middle; margin-right:4px;"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>Ganzer Ordner</p>
+                        <input type="text" id="folder-path" placeholder="/pfad/zum/ordner/" onclick="openBrowser('folder-path')" style="width:100%; background:#0d1117; border:1px solid #2f3540; border-radius:6px; padding:8px 12px; color:#e7e9ea; font-size:13px; margin-bottom:8px; cursor:pointer;">
+                        <button onclick="addFolder()" style="background:#1f6feb; border:none; border-radius:6px; padding:6px 14px; color:white; cursor:pointer; font-size:13px;">Alle indexieren</button>
+                        <span id="folder-result" style="margin-left:8px; font-size:12px;"></span>
+                    </div>
+                    <div style="flex:1; min-width:280px;">
+                        <p style="font-size:12px; color:#8b949e; margin-bottom:8px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8b949e" stroke-width="1.5" style="vertical-align:middle; margin-right:4px;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>Bild hinzufügen</p>
+                        <input type="text" id="image-path" placeholder="/pfad/zum/bild.png" onclick="openBrowser('image-path')" style="width:100%; background:#0d1117; border:1px solid #2f3540; border-radius:6px; padding:8px 12px; color:#e7e9ea; font-size:13px; margin-bottom:6px; cursor:pointer;">
+                        <input type="text" id="image-desc" placeholder="Beschreibung (optional)" style="width:100%; background:#0d1117; border:1px solid #2f3540; border-radius:6px; padding:8px 12px; color:#e7e9ea; font-size:13px; margin-bottom:8px;">
+                        <button onclick="addImage()" style="background:#d29922; border:none; border-radius:6px; padding:6px 14px; color:white; cursor:pointer; font-size:13px;">Hinzufügen</button>
+                        <span id="image-result" style="margin-left:8px; font-size:12px;"></span>
+                    </div>
+                    <div style="flex:1; min-width:300px;">
+                        <p style="font-size:12px; color:#8b949e; margin-bottom:8px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8b949e" stroke-width="1.5" style="vertical-align:middle; margin-right:4px;"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Freitext / Transcript</p>
+                        <input type="text" id="text-title" placeholder="Titel" style="width:100%; background:#0d1117; border:1px solid #2f3540; border-radius:6px; padding:8px 12px; color:#e7e9ea; font-size:13px; margin-bottom:6px;">
+                        <textarea id="text-content" placeholder="Text hier einfügen..." style="width:100%; height:80px; background:#0d1117; border:1px solid #2f3540; border-radius:6px; padding:8px 12px; color:#e7e9ea; font-size:13px; resize:vertical; margin-bottom:8px;"></textarea>
+                        <input type="text" id="text-tags" placeholder="Tags (kommasepariert)" style="width:100%; background:#0d1117; border:1px solid #2f3540; border-radius:6px; padding:8px 12px; color:#e7e9ea; font-size:13px; margin-bottom:8px;">
+                        <button onclick="addText()" style="background:#238636; border:none; border-radius:6px; padding:6px 14px; color:white; cursor:pointer; font-size:13px;">Speichern</button>
+                        <span id="text-result" style="margin-left:8px; font-size:12px;"></span>
+                    </div>
+                </div>
+            </div>
+            </div>
+            <div id="sources-crons" class="tab-section">
+            <div class="card">
+                <h3>Cron-Jobs</h3>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button onclick="runCron('daily')" style="background:#238636; border:none; border-radius:6px; padding:8px 16px; color:white; cursor:pointer; display:flex; align-items:center; gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg> Daily Update</button>
+                    <button onclick="runCron('weekly-docs')" style="background:#1f6feb; border:none; border-radius:6px; padding:8px 16px; color:white; cursor:pointer; display:flex; align-items:center; gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> Dokumente indexieren</button>
+                </div>
+                <div id="cron-result" style="margin-top:12px; font-size:13px; color:#56d364;"></div>
+            </div>
+            <div class="card">
+                <h3>Cron-Status</h3>
+                <div id="cron-status"></div>
+            </div>
+            </div>
+            <div id="sources-changelog" class="tab-section">
+            <div class="card">
+                <h3>Changelog (letzte 7 Tage)</h3>
+                <div id="changelog-list"></div>
+            </div>
+            </div>
+        </div>
+
+        <!-- QUALITÄT -->
+        <div id="quality" class="tab-content">
+            <div class="subtab-nav">
+                <button class="active" onclick="showSection('quality', 'quality-coverage')">Coverage</button>
+                <button onclick="showSection('quality', 'quality-db')">DB-Status</button>
+                <button onclick="showSection('quality', 'quality-gaps')">Lücken</button>
+            </div>
+            <div id="quality-coverage" class="tab-section active">
+            <div class="card">
+                <h3>Datenqualität</h3>
+                <div id="quality-dashboard"></div>
+            </div>
+            </div>
+            <div id="quality-db" class="tab-section">
+            <div class="card">
+                <h3>DB-Status</h3>
+                <div id="admin-stats"></div>
+            </div>
+            </div>
+            <div id="quality-gaps" class="tab-section">
+            <div class="card">
+                <h3>Ungetaggte Einträge</h3>
+                <div id="untagged-list"></div>
+            </div>
+            </div>
+        </div>
+
+        <!-- AUSWERTUNGEN -->
+        <div id="charts" class="tab-content">
+            <div class="subtab-nav">
+                <button class="active" onclick="showSection('charts', 'charts-themen')">Themen</button>
+                <button onclick="showSection('charts', 'charts-projekte')">Projekte</button>
+                <button onclick="showSection('charts', 'charts-netzwerk')">Netzwerk</button>
+            </div>
+            <div id="charts-themen" class="tab-section active">
+            <div class="card">
+                <h3>Themen-Radar (diese Woche vs. letzte)</h3>
+                <div id="trending-list"></div>
+            </div>
+            <div class="card">
+                <h3>Attention Heatmap (Top-Themen × Wochen)</h3>
+                <div id="attention-heatmap" style="overflow-x:auto;"></div>
+            </div>
+            </div>
+            <div id="charts-projekte" class="tab-section">
+            <div class="card">
+                <h3>Projekt-Health</h3>
+                <div id="project-health"></div>
+            </div>
+            <div class="card">
+                <h3>Offene Fäden (verstummte Projekte)</h3>
+                <div id="stale-threads"></div>
+            </div>
+            </div>
+            <div id="charts-netzwerk" class="tab-section">
+            <div class="card">
+                <h3>Beziehungsnetzwerk</h3>
+                <div style="display:flex; gap:10px; margin-bottom:12px;">
+                    <input type="text" id="graph-person" placeholder="Person suchen (z.B. Lars Winkler)" style="flex:1; background:rgba(15,23,42,0.6); border:1px solid rgba(6,182,212,0.2); border-radius:8px; padding:10px 14px; color:#e2e8f0; font-size:13px;">
+                    <input type="number" id="graph-limit" value="20" min="5" max="100" title="Verbindungen" style="width:60px; background:rgba(15,23,42,0.6); border:1px solid rgba(6,182,212,0.2); border-radius:8px; padding:10px; color:#e2e8f0; font-size:13px; text-align:center;">
+                    <button onclick="loadGraph()" style="background:linear-gradient(135deg,#06b6d4,#0891b2); border:none; border-radius:8px; padding:10px 18px; color:white; cursor:pointer; font-size:13px;">Netzwerk laden</button>
+                </div>
+                <div id="graph-container" style="height:450px; background:rgba(10,14,26,0.5); border-radius:12px; border:1px solid rgba(6,182,212,0.1);"></div>
+                <div id="graph-info" style="margin-top:12px; font-size:12px; color:#64748b;"></div>
+            </div>
+            </div>
+        </div>
+
+        <!-- DOKUMENTATION -->
+        <div id="docs" class="tab-content">
+            <div class="subtab-nav">
+                <button class="active" onclick="showSection('docs', 'docs-architektur')">Architektur</button>
+                <button onclick="showSection('docs', 'docs-system')">System & LLM</button>
+                <button onclick="showSection('docs', 'docs-mcp')">MCP-Tools</button>
+                <button onclick="showSection('docs', 'docs-usecases')">UseCases</button>
+                <button onclick="showSection('docs', 'docs-about')">Über TRACE</button>
+            </div>
+            <div id="docs-architektur" class="tab-section active">
+            <div class="card">
+                <h3>Technische Architektur</h3>
+                
+                <img src="/arch_1.jpeg" alt="Datenquellen" style="width:100%; border-radius:8px; margin-bottom:12px;">
+                <p style="font-size:12px; color:#64748b; text-align:center; margin-bottom:20px;">Daten werden eingelesen per REST API, Filesystem-Scan, OneDrive-Mount, JSON-Read und UI-Upload</p>
+                
+                <img src="/arch_2.jpeg" alt="Pfeile Quellen → Verarbeitung" style="width:100%; border-radius:8px; margin-bottom:12px;">
+                
+                <img src="/arch_3.jpeg" alt="Verarbeitung" style="width:100%; border-radius:8px; margin-bottom:12px;">
+                <p style="font-size:12px; color:#64748b; text-align:center; margin-bottom:20px;">Text wird extrahiert, dann optional per LLM angereichert (Summary, Tags, Fakten) und Bilder per Vision beschrieben</p>
+                
+                <img src="/arch_4.jpeg" alt="Pfeile Verarbeitung → Speicher" style="width:100%; border-radius:8px; margin-bottom:12px;">
+                
+                <img src="/arch_5.jpeg" alt="Speicher" style="width:100%; border-radius:8px; margin-bottom:12px;">
+                <p style="font-size:12px; color:#64748b; text-align:center; margin-bottom:20px;">Alle verarbeiteten Daten werden in SQLite-DBs und dem Bilder-Ordner persistiert. FTS5 ermöglicht Volltextsuche in &lt;5ms</p>
+                
+                <img src="/arch_6.jpeg" alt="Pfeile Speicher → Zugriff" style="width:100%; border-radius:8px; margin-bottom:12px;">
+                
+                <img src="/arch_7.jpeg" alt="Zugriff + User" style="width:100%; border-radius:8px; margin-bottom:12px;">
+                <p style="font-size:12px; color:#64748b; text-align:center;">Zugriff über MCP-Server (Kiro/Claude), Web-UI (Browser) oder automatisch per Cron-Jobs</p>
+            </div>
+            </div>
+            <div id="docs-system" class="tab-section">
+            <div class="card">
+                <h3>Systemübersicht</h3>
+                <div id="docs-stats" style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin:16px 0;"></div>
+            </div>
+
+
+            <div class="card">
+                <h3>LLM-Modelle</h3>
+                <table>
+                    <tr><th>Modell</th><th>Aufgabe</th><th>Server</th></tr>
+                    <tr><td>qwen3-coder-30b-a3b</td><td>Text-Summaries, Tags, Fakten, RAG-Antworten</td><td>192.168.178.56:10242</td></tr>
+                    <tr><td>qwen3-vl-8b</td><td>Bilder-Beschreibung (Vision)</td><td>192.168.178.56:10242</td></tr>
+                    <tr><td>nomic-embed-text-v1.5</td><td>Embedding-Vektoren (<span id="docs-embed-count">…</span> Einträge)</td><td>192.168.178.56:10242 + lokaler Fallback</td></tr>
+                </table>
+                <p style="font-size:11px; color:#6e7681; margin-top:8px;">⚠️ LLM ist optional – ohne Server funktionieren Volltextsuche (FTS5) und semantische Suche (lokales Embedding-Modell als Fallback). Nur RAG-Antworten (trace_ask) brauchen den Remote-Server.</p>
+            </div>
+
+            <div class="card">
+                <h3>Automatisierung</h3>
+                <table>
+                    <tr><th>Job</th><th>Zeitplan</th><th>Funktion</th></tr>
+                    <tr><td>daily_kontext.sh</td><td>Mo–Fr 6:00</td><td>Mails + Kalender + Attachments + Teams-Chats + OneNote + LLM-Tagging + FTS5-Rebuild</td></tr>
+                    <tr><td>weekly_dokumente.sh</td><td>Montag 3:00</td><td>Neue Dateien aus OneDrive indexieren</td></tr>
+                    <tr><td>weekly_enrichment.sh</td><td>Montag 4:00</td><td>Embeddings + Bilder-Vision + Graph + Topics</td></tr>
+                    <tr><td>weekly_mail_historie</td><td>Montag 7:45</td><td>Kontext-Markdown erzeugen</td></tr>
+                    <tr><td>reverse-tunnel</td><td>Bei Login</td><td>VNC-Tunnel zum privaten Mac</td></tr>
+                </table>
+                <p style="font-size:11px; color:#6e7681; margin-top:8px;">Self-Healing: Bei Ausfall werden bis zu 60 Tage Mails nachgeholt. Wochenende: keine Crons.</p>
+            </div>
+            </div>
+            <div id="docs-mcp" class="tab-section">
+            <div class="card">
+                <h3>MCP-Tools Referenz (16 Tools)</h3>
+                <table>
+                    <tr><th>Tool</th><th>Parameter</th><th>Beschreibung</th></tr>
+                    <tr><td>trace_search</td><td>query, limit</td><td>FTS5-Volltextsuche über Mails + Dokumente</td></tr>
+                    <tr><td>trace_person</td><td>name</td><td>Personenprofil (Kontakte, Mails, Dokumente, Termine)</td></tr>
+                    <tr><td>trace_document</td><td>keyword, limit, volltext</td><td>Dokumente nach Thema suchen</td></tr>
+                    <tr><td>trace_mail</td><td>sender, thema, zeitraum_tage</td><td>Mails filtern</td></tr>
+                    <tr><td>trace_calendar</td><td>tage_voraus, tage_zurueck</td><td>Termine (CEST)</td></tr>
+                    <tr><td>trace_project</td><td>name, list_all</td><td>KIRO-Projekte (READMEs, Tech-Stack)</td></tr>
+                    <tr><td>trace_image</td><td>keyword, limit</td><td>Bilder/Grafiken nach Beschreibung suchen</td></tr>
+                    <tr><td>trace_stats</td><td>–</td><td>DB-Statistiken</td></tr>
+                    <tr><td style="color:#22d3ee;">trace_semantic</td><td>query, limit</td><td>Semantische Vektorsuche (findet ähnliche Bedeutung, lokaler Fallback)</td></tr>
+                    <tr><td style="color:#22d3ee;">trace_ask</td><td>frage, kontext_limit</td><td>RAG: Frage → semantische Suche → LLM-Zusammenfassung mit Quellen</td></tr>
+                    <tr><td style="color:#22d3ee;">trace_network</td><td>person, limit</td><td>Beziehungsnetzwerk einer Person (Stärke, Cluster, Themen)</td></tr>
+                    <tr><td style="color:#22d3ee;">trace_timeline</td><td>thema, von, bis, limit</td><td>Zeitreise: Chronologische Entwicklung eines Themas</td></tr>
+                    <tr><td style="color:#22d3ee;">trace_briefing</td><td>typ, meeting_betreff</td><td>Proaktives Briefing (daily / weekly / meeting_prep)</td></tr>
+                    <tr><td style="color:#22d3ee;">trace_forgotten</td><td>tage_schwelle, limit</td><td>Vergessene Themen und Projekte aufspüren</td></tr>
+                    <tr><td style="color:#22d3ee;">trace_topics</td><td>limit, trend_filter</td><td>Automatisch erkannte Themen-Cluster mit Trends</td></tr>
+                    <tr><td style="color:#22d3ee;">trace_quality</td><td>bereich</td><td>Datenqualität prüfen (Coverage, Lücken, Ausreißer)</td></tr>
+                </table>
+                <p style="font-size:11px; color:#6e7681; margin-top:8px;">Weiße Tools funktionieren immer (nur SQLite). <span style="color:#22d3ee;">Cyan-Tools</span> nutzen Embeddings (lokaler Fallback verfügbar) oder LLM (nur trace_ask).</p>
+            </div>
+            </div>
+            <div id="docs-about" class="tab-section">
+            <div class="card">
+                <h3>Über TRACE</h3>
+                <div style="font-size:13px; color:#94a3b8; line-height:1.8;">
+                    <p style="margin-bottom:16px;"><strong style="color:#e2e8f0;">Die Idee:</strong> TRACE entstand aus dem Bedürfnis, das gesamte Arbeitswissen – verteilt über tausende Mails, Dokumente, Meetings und Systeme – an einem Ort durchsuchbar und für KI-Assistenten verfügbar zu machen. Statt jedes Mal manuell nach Kontext zu suchen, soll das System proaktiv relevantes Wissen bereitstellen.</p>
+                    
+                    <p style="margin-bottom:16px;"><strong style="color:#e2e8f0;">Die Umsetzung:</strong> TRACE sammelt automatisch Daten aus Outlook, SharePoint, Teams-Chats, OneNote-Notebooks, lokalen Dateien und Meeting-Transcripts. <strong>Qwen3-Coder-30B</strong> generiert für jedes Dokument eine strukturierte Zusammenfassung mit Tags, Fakten und Personen. <strong>Qwen3-VL-8B</strong> beschreibt extrahierte Bilder und Diagramme. <strong>nomic-embed-text-v1.5</strong> erzeugt über 104.000+ Embedding-Vektoren (768 Dim, reicheres Input: Subject + Summary + Tags + Fakten + Personen). Die Suche nutzt <strong>Hybrid-Fusion</strong>: FTS5-Volltextsuche + Embedding-Vektoren + Reciprocal Rank Fusion + Zeitgewichtung – Suchanfragen dauern unter 50ms.</p>
+                    
+                    <p style="margin-bottom:16px;"><strong style="color:#e2e8f0;">Fähigkeiten:</strong></p>
+                    <ul style="padding-left:20px; margin-bottom:16px;">
+                        <li>Volltextsuche über <span id="docs-total-entries">…</span> Einträge in Millisekunden</li>
+                        <li>Semantische Suche: Findet Inhalte nach Bedeutung, nicht nur nach Wortlaut</li>
+                        <li>RAG: Stellt Fragen an die Wissensbasis und bekommt zusammengefasste Antworten mit Quellen</li>
+                        <li>Personenprofile aus Mails, Dokumenten und Kalendern</li>
+                        <li><span id="docs-bilder-count">…</span> Bilder und Diagramme per Beschreibung finden</li>
+                        <li>Meeting-Transcripts durchsuchbar</li>
+                        <li>Automatisches Morning-Briefing mit Terminen und Action-Required-Mails</li>
+                        <li>MCP-Integration: Jede KI-IDE (Kiro, Claude, Cursor) kann TRACE nutzen</li>
+                        <li>Lokaler Fallback: Semantische Suche funktioniert auch ohne Remote-Server</li>
+                        <li>Self-Healing: Bis zu 60 Tage Nachhol-Logik bei Ausfällen</li>
+                    </ul>
+                    
+                    <p><strong style="color:#e2e8f0;">Datenschutz & Kontrolle:</strong> TRACE läuft ausschließlich lokal – keine Cloud, keine externen Server, keine Drittanbieter-APIs. Die Daten stammen nur aus Quellen in denen du ohnehin arbeitest (Outlook, SharePoint, lokale Dateien). Niemand außer dir hat Zugriff. Auf Knopfdruck können alle Daten vollständig gelöscht werden – eine SQLite-Datei löschen und der gesamte Kontext ist weg. Kein Lock-in, keine Abhängigkeit.</p>
+                    
+                    <p style="margin-top:16px;"><strong style="color:#e2e8f0;">Datenschutz &amp; Souveränität:</strong> TRACE ist zu 100% lokal – keine Cloud, kein externer Server, kein Tracking. Alle Daten liegen ausschließlich auf deinem Rechner und stammen aus Kontexten, in denen du ohnehin arbeitest (deine Mails, deine Dokumente, dein Kalender). Niemand außer dir hat Zugriff. Auf Knopfdruck löschbar – zwei SQLite-Dateien und ein Bilder-Ordner, mehr gibt es nicht.</p>
+                    <p style="margin-top:12px;"><strong style="color:#e2e8f0;">Philosophie:</strong> Daten zuerst speichern, dann anreichern. Kein Datenverlust bei LLM-Ausfall. Kein Vendor-Lock-in. Der Kontext gehört dir – vollständig, lokal, löschbar.</p>
+                </div>
+            </div>
+            </div>
+            <div id="docs-usecases" class="tab-section">
+
+            <!-- Empfehlungen -->
+            <div class="card" style="border-color:rgba(6,182,212,0.3); background:rgba(6,182,212,0.03);">
+                <h3 style="display:flex; align-items:center; gap:8px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="1.5"><path d="M12 2a7 7 0 017 7c0 2.38-1.19 4.47-3 5.74V17a2 2 0 01-2 2h-4a2 2 0 01-2-2v-2.26C6.19 13.47 5 11.38 5 9a7 7 0 017-7z"/><path d="M10 21h4"/></svg> Probier das mal (Empfehlungen)</h3>
+                <div style="font-size:13px; color:#94a3b8; line-height:1.6; margin-bottom:12px;">Diese Fragen kannst du direkt im Chat an TRACE stellen – via Kiro, LM Studio oder jede MCP-fähige IDE:</div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                    <div style="background:rgba(15,23,42,0.4); border:1px solid rgba(100,116,139,0.15); border-radius:8px; padding:10px 14px; font-size:12px;">
+                        <span style="color:#06b6d4;">Tagesstart:</span><br>
+                        <span style="color:#e2e8f0;">"Bereite mich auf meine heutigen Termine vor"</span>
+                    </div>
+                    <div style="background:rgba(15,23,42,0.4); border:1px solid rgba(100,116,139,0.15); border-radius:8px; padding:10px 14px; font-size:12px;">
+                        <span style="color:#06b6d4;">Personen:</span><br>
+                        <span style="color:#e2e8f0;">"Was weißt du über [Name eines Kontakts]?"</span>
+                    </div>
+                    <div style="background:rgba(15,23,42,0.4); border:1px solid rgba(100,116,139,0.15); border-radius:8px; padding:10px 14px; font-size:12px;">
+                        <span style="color:#06b6d4;">Vergessenes:</span><br>
+                        <span style="color:#e2e8f0;">"Was habe ich in den letzten 3 Wochen vergessen?"</span>
+                    </div>
+                    <div style="background:rgba(15,23,42,0.4); border:1px solid rgba(100,116,139,0.15); border-radius:8px; padding:10px 14px; font-size:12px;">
+                        <span style="color:#06b6d4;">Entscheidungen:</span><br>
+                        <span style="color:#e2e8f0;">"Wann wurde entschieden, dass X so gemacht wird?"</span>
+                    </div>
+                    <div style="background:rgba(15,23,42,0.4); border:1px solid rgba(100,116,139,0.15); border-radius:8px; padding:10px 14px; font-size:12px;">
+                        <span style="color:#06b6d4;">Expertise:</span><br>
+                        <span style="color:#e2e8f0;">"Wer in meinem Umfeld kennt sich mit [Thema] aus?"</span>
+                    </div>
+                    <div style="background:rgba(15,23,42,0.4); border:1px solid rgba(100,116,139,0.15); border-radius:8px; padding:10px 14px; font-size:12px;">
+                        <span style="color:#06b6d4;">Grafiken:</span><br>
+                        <span style="color:#e2e8f0;">"Finde das Organigramm von [Abteilung/Team]"</span>
+                    </div>
+                    <div style="background:rgba(15,23,42,0.4); border:1px solid rgba(100,116,139,0.15); border-radius:8px; padding:10px 14px; font-size:12px;">
+                        <span style="color:#06b6d4;">Gegenposition:</span><br>
+                        <span style="color:#e2e8f0;">"Was spricht gegen unseren aktuellen Plan zu X?"</span>
+                    </div>
+                    <div style="background:rgba(15,23,42,0.4); border:1px solid rgba(100,116,139,0.15); border-radius:8px; padding:10px 14px; font-size:12px;">
+                        <span style="color:#06b6d4;">Zusagen:</span><br>
+                        <span style="color:#e2e8f0;">"Wo habe ich etwas zugesagt und nie nachgefasst?"</span>
+                    </div>
+                    <div style="background:rgba(15,23,42,0.4); border:1px solid rgba(100,116,139,0.15); border-radius:8px; padding:10px 14px; font-size:12px;">
+                        <span style="color:#06b6d4;">Trends:</span><br>
+                        <span style="color:#e2e8f0;">"Welche Themen werden gerade wichtiger?"</span>
+                    </div>
+                    <div style="background:rgba(15,23,42,0.4); border:1px solid rgba(100,116,139,0.15); border-radius:8px; padding:10px 14px; font-size:12px;">
+                        <span style="color:#06b6d4;">Meeting-Recap:</span><br>
+                        <span style="color:#e2e8f0;">"Was wurde letzte Woche im [Meeting-Name] besprochen?"</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kategorie: Tagesgeschäft & Planung -->
+            <div class="card">
+                <h3>Tagesgeschäft & Planung</h3>
+                <div style="font-size:13px; color:#94a3b8; line-height:1.8;">
+
+                    <details class="usecase">
+                        <summary>Meeting-Vorbereitung <span class="uc-desc">Kontext auf Knopfdruck</span></summary>
+                        <div class="uc-body">
+                            <p>Vor jedem Termin generiert TRACE ein Briefing: Letzte Mails mit den Teilnehmern, gemeinsame Themen, offene Punkte, relevante Dokumente.</p>
+                            <p><strong style="color:#e2e8f0;">So nutzt du es:</strong></p>
+                            <ul style="padding-left:20px;"><li><code>trace_briefing(typ="meeting_prep", meeting_betreff="Quarterly Review")</code></li><li>Oder im Chat: "Bereite mich auf meinen nächsten Termin mit X vor"</li></ul>
+                            <p><strong style="color:#e2e8f0;">Nutzen:</strong> Statt 20 Min E-Mail-Archäologie → 10 Sek Kontext. Besonders wertvoll bei selten getroffenen Stakeholdern.</p>
+                        </div>
+                    </details>
+                    <details class="usecase">
+                        <summary>Meeting-Nachbereitung ohne Mitschrift <span class="uc-desc">Was wurde besprochen?</span></summary>
+                        <div class="uc-body">
+                            <p>Nach einem Termin den Inhalt rekonstruieren – über Teams-Chat-Protokolle und zugehörige Mails.</p>
+                            <p><strong style="color:#e2e8f0;">So nutzt du es:</strong></p>
+                            <ul style="padding-left:20px;"><li><code>trace_search("Weekly Meeting")</code> → findet Teams-Chats und Mails dazu</li><li><code>trace_document("teams-chat")</code> → alle indexierten Teams-Konversationen</li><li>Oder: "Was wurde letzte Woche im Weekly besprochen?"</li></ul>
+                            <p><strong style="color:#e2e8f0;">Nutzen:</strong> Auch ohne Protokoll weißt du was diskutiert wurde – solange der Teams-Chat indexiert ist.</p>
+                        </div>
+                    </details>
+                    <details class="usecase">
+                        <summary>Vergesslichkeits-Schutz <span class="uc-desc">Was braucht Aufmerksamkeit?</span></summary>
+                        <div class="uc-body">
+                            <p>Erkennt Projekte und Themen die aus der Aufmerksamkeit gerutscht sind – einst aktiv, jetzt still. Mit letztem Stand und Empfehlung ob Follow-up nötig ist.</p>
+                            <p><strong style="color:#e2e8f0;">So nutzt du es:</strong></p>
+                            <ul style="padding-left:20px;"><li><code>trace_forgotten(tage_schwelle=21)</code></li><li>Oder: "Was habe ich in den letzten 3 Wochen vergessen?"</li></ul>
+                            <p><strong style="color:#e2e8f0;">Nutzen:</strong> Proaktiver Schutz vor dem "Ach stimmt, das wollte ich ja noch..."-Moment.</p>
+                        </div>
+                    </details>
+                    <details class="usecase">
+                        <summary>Vergessene Zusagen aufspüren <span class="uc-desc">Wo habe ich etwas versprochen?</span></summary>
+                        <div class="uc-body">
+                            <p>Eigene gesendete Mails nach offenen Versprechen und Zusagen durchsuchen – z.B. "liefere ich nach", "bitte um Rückmeldung", "bis Freitag".</p>
+                            <p><strong style="color:#e2e8f0;">So nutzt du es:</strong></p>
+                            <ul style="padding-left:20px;"><li><code>trace_mail(sender="[dein Name]", zeitraum_tage=30)</code> → eigene Mails scannen</li><li><code>trace_search("liefere ich nach")</code> oder <code>trace_search("bitte Rückmeldung")</code></li><li>Oder: "Wo habe ich etwas zugesagt und nie nachgefasst?"</li></ul>
+                            <p><strong style="color:#e2e8f0;">Nutzen:</strong> Verhindert, dass Versprechen an Stakeholder untergehen.</p>
+                        </div>
+                    </details>
+                    <details class="usecase">
+                        <summary>Themen-Drift erkennen <span class="uc-desc">Was wird wichtiger, was verschwindet?</span></summary>
+                        <div class="uc-body">
+                            <p>Automatisch erkannte Themen-Cluster zeigen, welche Themen an Dynamik gewinnen und welche abnehmen.</p>
+                            <p><strong style="color:#e2e8f0;">So nutzt du es:</strong></p>
+                            <ul style="padding-left:20px;"><li><code>trace_topics(trend_filter="steigend")</code> → Was wird wichtiger?</li><li><code>trace_topics(trend_filter="fallend")</code> → Was verschwindet?</li><li>Oder: "Welche Themen dominieren gerade?"</li></ul>
+                            <p><strong style="color:#e2e8f0;">Nutzen:</strong> Strategische Frühwarnung. Erkenne Veränderungen bevor sie offensichtlich werden.</p>
+                        </div>
+                    </details>
+
+                </div>
+            </div>
+
+            <!-- Kategorie: Personen & Netzwerk -->
+            <div class="card">
+                <h3>Personen & Netzwerk</h3>
+                <div style="font-size:13px; color:#94a3b8; line-height:1.8;">
+
+                    <details class="usecase">
+                        <summary>Personen-Dossier <span class="uc-desc">Wer ist das nochmal?</span></summary>
+                        <div class="uc-body">
+                            <p>Vollständiges Profil: Letzte Mails, gemeinsame Dokumente, Netzwerk-Kontext, OE-Zugehörigkeit, Themen-Cluster.</p>
+                            <p><strong style="color:#e2e8f0;">So nutzt du es:</strong></p>
+                            <ul style="padding-left:20px;"><li><code>trace_person(name="Max Mustermann")</code> + <code>trace_network(person="Max")</code></li><li>Oder: "Was weißt du über [Name]?"</li></ul>
+                            <p><strong style="color:#e2e8f0;">Nutzen:</strong> Nie wieder in ein Gespräch gehen ohne Kontext. Zeigt auch verborgene Verbindungen. Funktioniert auch für externe Kontakte.</p>
+                        </div>
+                    </details>
+                    <details class="usecase">
+                        <summary>Stille-Kontakte-Check <span class="uc-desc">Von wem habe ich lange nichts gehört?</span></summary>
+                        <div class="uc-body">
+                            <p>Findet wichtige Kontakte, mit denen lange kein Austausch mehr stattfand – obwohl die Beziehung eigentlich eng ist.</p>
+                            <p><strong style="color:#e2e8f0;">So nutzt du es:</strong></p>
+                            <ul style="padding-left:20px;"><li><code>trace_network(person="[dein Name]")</code> → zeigt stärkste Verbindungen mit letztem Kontaktdatum</li><li>Hohe Stärke + weit zurückliegendes Datum = Follow-up nötig</li><li>Oder: "Von wem habe ich lange nichts gehört?"</li></ul>
+                            <p><strong style="color:#e2e8f0;">Nutzen:</strong> Beziehungspflege auf Datenbasis statt Bauchgefühl.</p>
+                        </div>
+                    </details>
+                    <details class="usecase">
+                        <summary>Expertise-Finder <span class="uc-desc">Wer kennt sich mit X aus?</span></summary>
+                        <div class="uc-body">
+                            <p>Findet Personen in deinem Netzwerk die Wissen zu einem bestimmten Thema haben – basierend auf Mails und Dokumenten in denen sie vorkommen.</p>
+                            <p><strong style="color:#e2e8f0;">So nutzt du es:</strong></p>
+                            <ul style="padding-left:20px;"><li><code>trace_semantic("Kubernetes Sicherheit Zertifizierung")</code> → Personen aus Ergebnissen ablesen</li><li>Dann: <code>trace_person(name)</code> für Details</li><li>Oder: "Wer in meinem Umfeld kennt sich mit Terraform aus?"</li></ul>
+                            <p><strong style="color:#e2e8f0;">Nutzen:</strong> Finde den richtigen Ansprechpartner ohne rumzufragen.</p>
+                        </div>
+                    </details>
+                    <details class="usecase">
+                        <summary>Cross-Referenz zwischen Personen <span class="uc-desc">Was verbindet A und B?</span></summary>
+                        <div class="uc-body">
+                            <p>Findet gemeinsame Themen, Projekte und Interaktionen zwischen zwei Personen.</p>
+                            <p><strong style="color:#e2e8f0;">So nutzt du es:</strong></p>
+                            <ul style="padding-left:20px;"><li><code>trace_search("Anna Schmidt Thomas Weber")</code> → Mails und Docs wo beide vorkommen</li><li>Oder: "Was verbindet Person A und Person B?"</li></ul>
+                            <p><strong style="color:#e2e8f0;">Nutzen:</strong> Verstehe Beziehungen und gemeinsame Themen bevor du in ein Meeting mit beiden gehst.</p>
+                        </div>
+                    </details>
+
+                </div>
+            </div>
+
+            <!-- Kategorie: Wissen & Recherche -->
+            <div class="card">
+                <h3>Wissen & Recherche</h3>
+                <div style="font-size:13px; color:#94a3b8; line-height:1.8;">
+
+                    <details class="usecase">
+                        <summary>Entscheidungs-Archäologie <span class="uc-desc">Was wurde wann entschieden?</span></summary>
+                        <div class="uc-body">
+                            <p>TRACE rekonstruiert chronologisch, wie sich ein Thema entwickelt hat. Wann fiel die Entscheidung? Wer war beteiligt? Was waren die Argumente?</p>
+                            <p><strong style="color:#e2e8f0;">So nutzt du es:</strong></p>
+                            <ul style="padding-left:20px;"><li><code>trace_timeline(thema="Cloud Migration", von="2024-01-01")</code></li><li>Oder: "Wann wurde entschieden, dass wir Anbieter X nutzen?"</li></ul>
+                            <p><strong style="color:#e2e8f0;">Nutzen:</strong> Entscheidungen nachvollziehbar machen – für Audits, Übergaben, Gremienberichte. Findet auch Entscheidungen von vor Jahren.</p>
+                        </div>
+                    </details>
+                    <details class="usecase">
+                        <summary>Semantische Argument-Recherche <span class="uc-desc">Suche nach Bedeutung</span></summary>
+                        <div class="uc-body">
+                            <p>Suche nach Bedeutung statt Wortlaut. "Finde alles was gegen Cloud-Migration spricht" findet auch "Risiko", "Vendor-Lock-in", "Kostensteigerung".</p>
+                            <p><strong style="color:#e2e8f0;">So nutzt du es:</strong></p>
+                            <ul style="padding-left:20px;"><li><code>trace_semantic(query="Argumente gegen Outsourcing")</code></li><li><code>trace_ask(frage="Was spricht für und gegen Shoring?")</code></li><li>Oder: "Was spricht gegen unseren aktuellen Plan?"</li></ul>
+                            <p><strong style="color:#e2e8f0;">Nutzen:</strong> Vorbereitung auf Diskussionen und Gremientermine. Findet Argumente die du vergessen hast.</p>
+                        </div>
+                    </details>
+                    <details class="usecase">
+                        <summary>Projektstatus-Zusammenfassung <span class="uc-desc">Aktueller Stand ohne selber lesen</span></summary>
+                        <div class="uc-body">
+                            <p>TRACE fasst alle verfügbaren Informationen zu einem Thema zusammen – mit LLM-generierter Antwort und Quellenangabe.</p>
+                            <p><strong style="color:#e2e8f0;">So nutzt du es:</strong></p>
+                            <ul style="padding-left:20px;"><li><code>trace_ask(frage="Was ist der aktuelle Stand beim Projekt Alpha?")</code></li><li>Oder: "Fass mir zusammen was bei Thema X passiert ist"</li></ul>
+                            <p><strong style="color:#e2e8f0;">Nutzen:</strong> RAG durchsucht alle Quellen und liefert eine fundierte Zusammenfassung mit Verweisen.</p>
+                        </div>
+                    </details>
+                    <details class="usecase">
+                        <summary>Bild / Grafik wiederfinden <span class="uc-desc">Ohne Dateinamen, nur mit Beschreibung</span></summary>
+                        <div class="uc-body">
+                            <p>Findet Bilder, Organigramme, Diagramme und Charts über deren automatisch generierte Beschreibung – ohne den Dateinamen zu kennen.</p>
+                            <p><strong style="color:#e2e8f0;">So nutzt du es:</strong></p>
+                            <ul style="padding-left:20px;"><li><code>trace_image(keyword="Organigramm Vertrieb")</code></li><li><code>trace_image(keyword="Architektur Backend")</code></li><li>Oder: "Finde das Diagramm zur Systemarchitektur"</li></ul>
+                            <p><strong style="color:#e2e8f0;">Nutzen:</strong> 21.000+ Bilder durchsuchbar. Findet die eine Folie die du vor Monaten gesehen hast.</p>
+                        </div>
+                    </details>
+                    <details class="usecase">
+                        <summary>Positionswandel erkennen <span class="uc-desc">Wie hat sich die Haltung zu X verändert?</span></summary>
+                        <div class="uc-body">
+                            <p>Zeigt chronologisch, wie sich die Position des Konzerns oder eines Teams zu einem Thema über die Jahre verändert hat.</p>
+                            <p><strong style="color:#e2e8f0;">So nutzt du es:</strong></p>
+                            <ul style="padding-left:20px;"><li><code>trace_timeline(thema="Cloud first", von="2022-01-01")</code></li><li>Oder: "Wie hat sich die Haltung zu KI in der Organisation verändert?"</li></ul>
+                            <p><strong style="color:#e2e8f0;">Nutzen:</strong> Erkennt Strategiewechsel. Nützlich für Argumentationen die sich auf historische Positionen beziehen.</p>
+                        </div>
+                    </details>
+
+                </div>
+            </div>
+
+            <!-- Kategorie: Steuerung & Führung -->
+            <div class="card">
+                <h3>Steuerung & Führung</h3>
+                <div style="font-size:13px; color:#94a3b8; line-height:1.8;">
+
+                    <details class="usecase">
+                        <summary>Wissenstransfer & Übergabe <span class="uc-desc">Kontext-Paket für Nachfolger</span></summary>
+                        <div class="uc-body">
+                            <p>Wenn jemand geht oder ein Projekt übergeben wird: TRACE trägt den gesamten Kontext zusammen – Timeline, Personen, Dokumente, offene Punkte.</p>
+                            <p><strong style="color:#e2e8f0;">So nutzt du es:</strong></p>
+                            <ul style="padding-left:20px;"><li>Kombination: <code>trace_timeline</code> + <code>trace_document</code> + <code>trace_person</code></li><li>Oder: "Erstelle ein Übergabedokument für Projekt X"</li></ul>
+                            <p><strong style="color:#e2e8f0;">Nutzen:</strong> Wissenstransfer in Stunden statt Wochen. Nichts geht verloren.</p>
+                        </div>
+                    </details>
+                    <details class="usecase">
+                        <summary>Kommunikationsverhalten auswerten <span class="uc-desc">An wen schreibe ich am meisten?</span></summary>
+                        <div class="uc-body">
+                            <p>Eigene Kommunikationsmuster sichtbar machen: Wer sind meine häufigsten Kontakte? Welche Themen dominieren?</p>
+                            <p><strong style="color:#e2e8f0;">So nutzt du es:</strong></p>
+                            <ul style="padding-left:20px;"><li><code>trace_mail(sender="[dein Name]", zeitraum_tage=30)</code> → eigene gesendete Mails analysieren</li><li><code>trace_network(person="[dein Name]")</code> → Netzwerk-Stärken</li><li>Oder: "Wie sieht mein Kommunikationsverhalten der letzten 4 Wochen aus?"</li></ul>
+                            <p><strong style="color:#e2e8f0;">Nutzen:</strong> Selbstreflexion auf Datenbasis. Erkenne ob du zu viel operativ und zu wenig strategisch kommunizierst.</p>
+                        </div>
+                    </details>
+                    <details class="usecase">
+                        <summary>Sparring-Agent: Persönliches Beratergremium <span class="uc-desc">20 Personas, moderierte Kontroverse</span></summary>
+                        <div class="uc-body">
+                            <p>Ein KI-Agent der eine moderierte Podiumsdiskussion simuliert – mit bis zu 20 Personas die kontrovers diskutieren und zu einer gewichteten Empfehlung kommen.</p>
+                            <p><strong style="color:#e2e8f0;">So funktioniert es:</strong> Eingabe → Dynamische Panel-Auswahl (4–7 Perspektiven) → Strukturierte Diskussion (5 Runden) → Synthese mit Empfehlung</p>
+                            <p><strong style="color:#e2e8f0;">Perspektiven:</strong> Moderation, BWL, Tech-Architektur, Strategie/C-Level, Vertragsrecht, PM, Security, Psychologie/Change, CTO/Freigeist, Operative Führung, Strategische Führung, Datenschutz, HR, Einkauf, Betrieb, Kommunikation, Agile, Kundenperspektive, UX, Marketing</p>
+                            <div style="background:rgba(6,182,212,0.05); border:1px solid rgba(6,182,212,0.2); border-radius:6px; padding:8px 12px; margin-top:8px;">
+                                <p style="font-size:12px; color:#06b6d4; margin:0;"><strong>Wichtigste Regel:</strong> Personas MÜSSEN sich widersprechen. Ohne Kontroverse kein Mehrwert.</p>
+                            </div>
+                        </div>
+                    </details>
+
+                </div>
+            </div>
+
+            </div>
+        </div>
+        </main>
+    </div>
+
+    <!-- Datei-Browser Modal -->
+    <div id="file-browser-modal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.8); z-index:1000; align-items:center; justify-content:center;">
+        <div style="background:#1a1f25; border:1px solid #2f3540; border-radius:12px; width:600px; max-height:70vh; display:flex; flex-direction:column;">
+            <div style="padding:16px; border-bottom:1px solid #2f3540; display:flex; justify-content:space-between; align-items:center;">
+                <h3 style="color:#58a6ff; margin:0; font-size:14px;">📁 Datei wählen</h3>
+                <button onclick="closeBrowser()" style="background:none; border:none; color:#8b949e; font-size:18px; cursor:pointer;">✕</button>
+            </div>
+            <div style="padding:8px 16px; border-bottom:1px solid #21262d; font-size:12px; color:#8b949e;" id="browser-path"></div>
+            <div style="padding:8px 16px; border-bottom:1px solid #21262d;">
+                <button onclick="browserUp()" style="background:#0d1117; border:1px solid #2f3540; border-radius:4px; padding:4px 10px; color:#8b949e; cursor:pointer; font-size:12px;">⬆️ Übergeordnet</button>
+            </div>
+            <div id="browser-items" style="overflow-y:auto; max-height:400px; padding:8px 0;"></div>
+            <div style="padding:12px 16px; border-top:1px solid #2f3540; display:flex; justify-content:flex-end;">
+                <button onclick="selectFolder()" style="background:#238636; border:none; border-radius:6px; padding:8px 16px; color:white; cursor:pointer; font-size:13px;">✅ Diesen Ordner wählen</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    const API = '';
+    let browserTargetInput = null;
+    let browserCurrentPath = '~';
+
+    function openBrowser(inputId) {
+        browserTargetInput = document.getElementById(inputId);
+        document.getElementById('file-browser-modal').style.display = 'flex';
+        browseTo('~');
+    }
+    function closeBrowser() {
+        document.getElementById('file-browser-modal').style.display = 'none';
+    }
+    function browserUp() {
+        fetch(`${API}/api/admin/browse?path=${encodeURIComponent(browserCurrentPath)}`).then(r=>r.json()).then(d => {
+            if (d.parent) browseTo(d.parent);
+        });
+    }
+    async function browseTo(path) {
+        const res = await fetch(`${API}/api/admin/browse?path=${encodeURIComponent(path)}`).then(r=>r.json());
+        if (res.error) return;
+        if (res.is_file) {
+            browserTargetInput.value = res.path;
+            closeBrowser();
+            return;
+        }
+        browserCurrentPath = res.path;
+        document.getElementById('browser-path').textContent = res.path;
+        document.getElementById('browser-items').innerHTML = res.items.map(item => `
+            <div onclick="${item.is_dir ? `browseTo('${item.path.replace(/'/g, "\\'")}')` : `selectFile('${item.path.replace(/'/g, "\\'")}')`}" 
+                 style="padding:8px 16px; cursor:pointer; display:flex; align-items:center; gap:8px; border-bottom:1px solid #21262d; font-size:13px;"
+                 onmouseover="this.style.background='#21262d'" onmouseout="this.style.background='transparent'">
+                <span>${item.is_dir ? '📁' : '📄'}</span>
+                <span style="color:${item.is_dir ? '#58a6ff' : '#e7e9ea'}; flex:1;">${item.name}</span>
+                <span style="color:#6e7681; font-size:11px;">${item.size_kb ? item.size_kb + ' KB' : ''}</span>
+            </div>
+        `).join('');
+    }
+    function selectFile(path) {
+        browserTargetInput.value = path;
+        closeBrowser();
+    }
+    function selectFolder() {
+        browserTargetInput.value = browserCurrentPath;
+        closeBrowser();
+    }
+
+    function showTabDirect(name) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.sidebar nav button').forEach(b => b.classList.remove('active'));
+        document.getElementById(name).classList.add('active');
+        document.querySelectorAll('.sidebar nav button').forEach(b => {
+            if (b.textContent.toLowerCase().includes(name === 'welcome' ? 'start' : name.slice(0,4))) b.classList.add('active');
+        });
+        if (name === 'pipeline') loadPipeline();
+        if (name === 'sources') loadSources();
+        if (name === 'quality') loadQuality();
+        if (name === 'charts') loadCharts();
+        // Sidebar ein/ausblenden
+        document.querySelector('.sidebar').style.display = (name === 'welcome') ? 'none' : 'flex';
+        document.querySelector('.main').style.marginLeft = (name === 'welcome') ? '0' : '220px';
+    }
+
+    function showTab(name) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.sidebar nav button').forEach(b => b.classList.remove('active'));
+        document.getElementById(name).classList.add('active');
+        event.target.closest('button').classList.add('active');
+        
+        if (name === 'pipeline') loadPipeline();
+        if (name === 'sources') loadSources();
+        if (name === 'quality') loadQuality();
+        if (name === 'charts') loadCharts();
+        // Sidebar ein/ausblenden
+        document.querySelector('.sidebar').style.display = (name === 'welcome') ? 'none' : 'flex';
+        document.querySelector('.main').style.marginLeft = (name === 'welcome') ? '0' : '220px';
+    }
+
+    async function checkLLMAvailability() {
+        const checkbox = document.getElementById('use-llm');
+        const badge = document.getElementById('llm-status-badge');
+        const modelSelect = document.getElementById('llm-model-select');
+        
+        if (!checkbox.checked) {
+            badge.style.display = 'none';
+            modelSelect.style.display = 'none';
+            return;
+        }
+        
+        badge.style.display = 'inline';
+        badge.textContent = '⏳ prüfe...';
+        badge.style.background = 'rgba(100,116,139,0.2)';
+        badge.style.color = '#8b9cb5';
+        
+        try {
+            const health = await fetch(`${API}/api/admin/llm-health`).then(r => r.json());
+            if (health.status === 'online' && health.models && health.models.length) {
+                // Text-Modelle filtern (kein embedding, kein vision)
+                const textModels = health.models.filter(m => 
+                    !m.toLowerCase().includes('embed') && 
+                    !m.toLowerCase().includes('vl') && 
+                    !m.toLowerCase().includes('vision')
+                );
+                
+                if (textModels.length > 0) {
+                    badge.textContent = `✓ ${health.latency_ms}ms`;
+                    badge.style.background = 'rgba(34,197,94,0.15)';
+                    badge.style.color = '#4ade80';
+                    
+                    // Modell-Dropdown befüllen
+                    if (textModels.length > 1) {
+                        modelSelect.style.display = 'inline';
+                        modelSelect.innerHTML = textModels.map(m => {
+                            const short = m.split('/').pop().substring(0, 30);
+                            return `<option value="${m}">${short}</option>`;
+                        }).join('');
+                    } else {
+                        modelSelect.style.display = 'none';
+                        badge.textContent += ` · ${textModels[0].split('/').pop().substring(0, 25)}`;
+                    }
+                } else {
+                    badge.textContent = '⚠ Kein Text-Modell geladen';
+                    badge.style.background = 'rgba(245,158,11,0.15)';
+                    badge.style.color = '#fbbf24';
+                    checkbox.checked = false;
+                    modelSelect.style.display = 'none';
+                }
+            } else {
+                badge.textContent = '✗ Nicht erreichbar – nur Volltextsuche verfügbar';
+                badge.style.background = 'rgba(248,113,113,0.15)';
+                badge.style.color = '#f87171';
+                checkbox.checked = false;
+                modelSelect.style.display = 'none';
+            }
+        } catch(e) {
+            badge.textContent = '✗ Server nicht erreichbar – nur Volltextsuche verfügbar';
+            badge.style.background = 'rgba(248,113,113,0.15)';
+            badge.style.color = '#f87171';
+            checkbox.checked = false;
+            modelSelect.style.display = 'none';
+        }
+    }
+
+    async function doSearch() {
+        const q = document.getElementById('search-input').value.trim();
+        if (!q) return;
+        const useLLM = document.getElementById('use-llm').checked;
+        const ragDiv = document.getElementById('rag-answer');
+        
+        // Normale Suche (immer)
+        const res = await fetch(`${API}/api/search?q=${encodeURIComponent(q)}&limit=15`).then(r => r.json());
+        const el = document.getElementById('search-results');
+        if (!res.length && !useLLM) { el.innerHTML = '<p style="color:#6e7681">Keine Ergebnisse</p>'; ragDiv.style.display = 'none'; return; }
+        if (res.length) {
+            el.innerHTML = res.map(r => `
+                <div class="result-item">
+                    <span class="result-type ${r.typ.toLowerCase()}">${r.typ}</span>
+                    <span class="result-title">${r.betreff || r.dateiname || ''}</span>
+                    <div class="result-summary">${r.summary || r.beschreibung || ''}</div>
+                    <div class="result-meta">${r.datum || ''} ${r.von || ''} ${r.tags || ''}</div>
+                </div>
+            `).join('');
+        } else {
+            el.innerHTML = '<p style="color:#6e7681">Keine Volltexttreffer – LLM sucht breiter...</p>';
+        }
+        
+        // RAG (nur wenn Checkbox aktiv)
+        if (useLLM) {
+            ragDiv.style.display = 'block';
+            document.getElementById('rag-content').innerHTML = '<span style="color:#6e7681;">⏳ Frage wird beantwortet...</span>';
+            document.getElementById('rag-sources').innerHTML = '';
+            try {
+                const rag = await fetch(`${API}/api/search-rag?q=${encodeURIComponent(q)}`).then(r => r.json());
+                if (rag.answer) {
+                    document.getElementById('rag-content').innerHTML = rag.answer.replace(/\n/g, '<br>');
+                    let meta = '';
+                    if (rag.model) meta += `<span style="color:#475569; font-size:10px;">Modell: ${rag.model.split('/').pop()}</span> `;
+                    if (rag.sources && rag.sources.length) {
+                        meta += 'Quellen: ' + rag.sources.map(s => `<span style="background:rgba(6,182,212,0.1); padding:2px 6px; border-radius:4px; margin-right:4px;">${s}</span>`).join('');
+                    }
+                    document.getElementById('rag-sources').innerHTML = meta;
+                } else if (rag.error) {
+                    document.getElementById('rag-content').innerHTML = `<span style="color:#f87171;">${rag.error}</span>`;
+                    if (rag.sources && rag.sources.length) {
+                        document.getElementById('rag-sources').innerHTML = '<span style="color:#64748b;">Kontext gefunden, aber LLM nicht erreichbar. Quellen: ' + rag.sources.join(', ') + '</span>';
+                    }
+                }
+            } catch(e) {
+                document.getElementById('rag-content').innerHTML = '<span style="color:#f87171;">Verbindung zum LLM-Server fehlgeschlagen</span>';
+            }
+        } else {
+            ragDiv.style.display = 'none';
+        }
+    }
+
+    async function loadStats() {
+        const s = await fetch(`${API}/api/stats`).then(r => r.json());
+        const html = `
+            <div class="stat-box"><div class="number">${s.mails.toLocaleString()}</div><div class="label">Mails</div></div>
+            <div class="stat-box"><div class="number">${s.dokumente.toLocaleString()}</div><div class="label">Dokumente</div></div>
+            <div class="stat-box"><div class="number">${s.bilder_beschrieben.toLocaleString()}</div><div class="label">Bilder</div></div>
+            <div class="stat-box"><div class="number">${s.kontakte.toLocaleString()}</div><div class="label">Kontakte</div></div>
+            <div class="stat-box"><div class="number">${s.kalender}</div><div class="label">Termine</div></div>
+            <div class="stat-box"><div class="number">${s.db_mb + s.archiv_mb} MB</div><div class="label">DB-Größe</div></div>
+        `;
+        document.getElementById('stats-grid').innerHTML = html;
+        document.getElementById('welcome-stats').innerHTML = html;
+        // Docs-Stats dynamisch
+        const docsEl = document.getElementById('docs-stats');
+        if (docsEl) docsEl.innerHTML = `
+            <div style="background:#0d1117; border:1px solid #2f3540; border-radius:8px; padding:16px; text-align:center;">
+                <div style="color:#e2e8f0; font-weight:600; margin:4px 0;">${s.mails.toLocaleString()} Mails</div>
+                <div style="font-size:11px; color:#64748b;">2019 – 2026<br>Summary + Tags + Projekt</div>
+            </div>
+            <div style="background:#0d1117; border:1px solid #2f3540; border-radius:8px; padding:16px; text-align:center;">
+                <div style="color:#e2e8f0; font-weight:600; margin:4px 0;">${s.dokumente.toLocaleString()} Dokumente</div>
+                <div style="font-size:11px; color:#64748b;">OneDrive, SharePoint, Attachments<br>Summary + Tags + Fakten + Personen</div>
+            </div>
+            <div style="background:#0d1117; border:1px solid #2f3540; border-radius:8px; padding:16px; text-align:center;">
+                <div style="color:#e2e8f0; font-weight:600; margin:4px 0;">${s.bilder_beschrieben.toLocaleString()} Bilder</div>
+                <div style="font-size:11px; color:#64748b;">Aus PPTX/DOCX/PDF extrahiert<br>Vision-Beschreibung per Qwen3-VL</div>
+            </div>
+            <div style="background:#0d1117; border:1px solid #2f3540; border-radius:8px; padding:16px; text-align:center;">
+                <div style="color:#e2e8f0; font-weight:600; margin:4px 0;">${s.kontakte.toLocaleString()} Kontakte</div>
+                <div style="font-size:11px; color:#64748b;">OE-Zuordnung, Mail-Häufigkeit</div>
+            </div>
+            <div style="background:#0d1117; border:1px solid #2f3540; border-radius:8px; padding:16px; text-align:center;">
+                <div style="color:#e2e8f0; font-weight:600; margin:4px 0;">${s.kalender} Termine</div>
+                <div style="font-size:11px; color:#64748b;">Outlook Kalender, 14 Tage voraus</div>
+            </div>
+            <div style="background:#0d1117; border:1px solid #2f3540; border-radius:8px; padding:16px; text-align:center;">
+                <div style="color:#e2e8f0; font-weight:600; margin:4px 0;">${s.db_mb + s.archiv_mb} MB</div>
+                <div style="font-size:11px; color:#64748b;">Haupt-DB + Archiv-DB</div>
+            </div>
+        `;
+    }
+
+    async function loadCalendar() {
+        const cal = await fetch(`${API}/api/calendar?days=7`).then(r => r.json());
+        document.getElementById('calendar-list').innerHTML = cal.slice(0, 15).map(t => `
+            <div style="padding:6px 0; border-bottom:1px solid #21262d; font-size:13px;">
+                <strong>${t.zeit}</strong> – ${t.betreff}
+                <span style="color:#6e7681; margin-left:8px;">${t.organisator || ''}</span>
+            </div>
+        `).join('') || '<p style="color:#6e7681">Keine Termine</p>';
+    }
+
+    async function addFile() {
+        const path = document.getElementById('file-path').value.trim();
+        if (!path) return;
+        const el = document.getElementById('file-result');
+        el.textContent = '⏳...';
+        const res = await fetch(`${API}/api/admin/add-file`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({path})}).then(r=>r.json());
+        el.textContent = res.error ? `❌ ${res.error}` : `✅ ${res.datei} (${res.zeichen} Zeichen)`;
+        el.style.color = res.error ? '#f85149' : '#56d364';
+    }
+
+    async function addFolder() {
+        const path = document.getElementById('folder-path').value.trim();
+        if (!path) return;
+        const el = document.getElementById('folder-result');
+        el.textContent = '⏳ Scanne Ordner...';
+        el.style.color = '#d29922';
+        const res = await fetch(`${API}/api/admin/add-folder`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({path})}).then(r=>r.json());
+        el.textContent = res.error ? `❌ ${res.error}` : `✅ ${res.indexiert} indexiert, ${res.übersprungen} übersprungen, ${res.fehler} Fehler`;
+        el.style.color = res.error ? '#f85149' : '#56d364';
+    }
+
+    async function addImage() {
+        const path = document.getElementById('image-path').value.trim();
+        const beschreibung = document.getElementById('image-desc').value.trim();
+        if (!path) return;
+        const el = document.getElementById('image-result');
+        el.textContent = '⏳...';
+        const res = await fetch(`${API}/api/admin/add-image`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({path, beschreibung})}).then(r=>r.json());
+        el.textContent = res.error ? `❌ ${res.error}` : `✅ ${res.datei}`;
+        el.style.color = res.error ? '#f85149' : '#56d364';
+    }
+
+    async function addText() {
+        const title = document.getElementById('text-title').value.trim();
+        const text = document.getElementById('text-content').value.trim();
+        const tags = document.getElementById('text-tags').value.trim();
+        if (!text) return;
+        const el = document.getElementById('text-result');
+        el.textContent = '⏳...';
+        const res = await fetch(`${API}/api/admin/add-text`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({title, text, tags})}).then(r=>r.json());
+        el.textContent = res.error ? `❌ ${res.error}` : `✅ Gespeichert (${res.zeichen} Zeichen)`;
+        el.style.color = res.error ? '#f85149' : '#56d364';
+        if (!res.error) { document.getElementById('text-content').value = ''; document.getElementById('text-title').value = ''; }
+    }
+
+    async function runCron(job) {
+        const el = document.getElementById('cron-result');
+        el.textContent = `⏳ Starte ${job}...`;
+        try {
+            const res = await fetch(`${API}/api/admin/run-cron/${job}`, {method: 'POST'}).then(r => r.json());
+            if (res.error) {
+                el.style.color = '#f85149';
+                el.textContent = `❌ ${res.error}`;
+            } else {
+                el.style.color = '#56d364';
+                el.textContent = `✅ ${job} gestartet (PID: ${res.pid})`;
+            }
+        } catch(e) {
+            el.style.color = '#f85149';
+            el.textContent = `❌ Fehler: ${e.message}`;
+        }
+    }
+
+    async function loadPipeline() {
+        loadLLMStatus();
+        loadPipelineStatus();
+    }
+
+    async function loadSources() {
+        // Cron-Status
+        const cs = await fetch(`${API}/api/admin/cron-status`).then(r => r.json());
+        document.getElementById('cron-status').innerHTML = `
+            <table>
+                <tr><th>Job</th><th>Letzter Lauf</th><th>Status</th></tr>
+                ${Object.entries(cs).filter(([k]) => k !== 'laufende_prozesse').map(([k, v]) => `
+                    <tr><td>${k}</td><td>${v.letzter_lauf}</td><td style="font-size:12px; color:#8b949e;">${v.letzte_zeile}</td></tr>
+                `).join('')}
+            </table>
+            ${cs.laufende_prozesse?.length ? `<p style="margin-top:8px; color:#56d364;">🔄 Aktiv: ${cs.laufende_prozesse.join(', ')}</p>` : '<p style="margin-top:8px; color:#6e7681;">Keine laufenden Prozesse</p>'}
+        `;
+        // Changelog
+        const cl = await fetch(`${API}/api/changelog?days=7`).then(r => r.json());
+        const items = [...cl.dokumente.map(d => ({zeit: d.zeit, text: `${d.dateiname}`})), ...cl.bilder.map(b => ({zeit: b.zeit, text: `${b.dateiname}`}))];
+        items.sort((a, b) => b.zeit.localeCompare(a.zeit));
+        document.getElementById('changelog-list').innerHTML = items.slice(0, 30).map(i => `
+            <div class="changelog-item"><span class="changelog-time">${i.zeit.slice(0, 16)}</span><span class="changelog-action">${i.text}</span></div>
+        `).join('') || '<p style="color:#64748b">Keine Änderungen</p>';
+    }
+
+    async function loadQuality() {
+        // Stats
+        const s = await fetch(`${API}/api/stats`).then(r => r.json());
+        document.getElementById('admin-stats').innerHTML = `
+            <table>
+                <tr><td>Mails gesamt</td><td>${s.mails.toLocaleString()} <span style="color:#6e7681; font-size:11px;">(${s.mails_mit_body.toLocaleString()} mit Inhalt, ${s.mails_ohne_body.toLocaleString()} Kalender-Antworten)</span></td></tr>
+                <tr><td>Mails verarbeitet</td><td>${s.mails_mit_summary.toLocaleString()} mit Summary</td></tr>
+                <tr><td>Dokumente</td><td>${s.dokumente.toLocaleString()} (${s.dokumente_mit_summary.toLocaleString()} mit Summary)</td></tr>
+                <tr><td>Bilder beschrieben</td><td>${s.bilder_beschrieben.toLocaleString()}</td></tr>
+                <tr><td>Kontakte</td><td>${s.kontakte.toLocaleString()}</td></tr>
+                <tr><td>Haupt-DB</td><td>${s.db_mb} MB</td></tr>
+                <tr><td>Archiv-DB</td><td>${s.archiv_mb} MB</td></tr>
+            </table>
+        `;
+        // Qualitäts-Dashboard
+        const q = await fetch(`${API}/api/charts/quality`).then(r => r.json());
+        const ampel = (pct) => pct >= 90 ? '#4ade80' : (pct >= 60 ? '#fbbf24' : '#f87171');
+        const bar = (pct, label) => `
+            <div style="margin-bottom:10px;">
+                <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:3px;">
+                    <span>${label}</span><span style="color:${ampel(pct)}; font-weight:600;">${pct}%</span>
+                </div>
+                <div style="background:rgba(100,116,139,0.2); border-radius:4px; height:8px; overflow:hidden;">
+                    <div style="background:${ampel(pct)}; height:100%; width:${Math.min(pct,100)}%; border-radius:4px; transition:width 0.5s;"></div>
+                </div>
+            </div>`;
+        document.getElementById('quality-dashboard').innerHTML = `
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+                <div>
+                    <p style="font-size:11px; color:#64748b; text-transform:uppercase; margin-bottom:8px;">Mails – ${q.mails.total.toLocaleString()} mit Inhalt <span style="font-size:10px; text-transform:none;">(ohne Kalender-Antworten)</span></p>
+                    ${bar(q.mails.summary, 'Summary')}
+                    ${bar(q.mails.tags, 'Tags')}
+                </div>
+                <div>
+                    <p style="font-size:11px; color:#64748b; text-transform:uppercase; margin-bottom:8px;">Dokumente (${q.dokumente.total.toLocaleString()})</p>
+                    ${bar(q.dokumente.summary, 'Summary')}
+                    ${bar(q.dokumente.tags, 'Tags')}
+                    ${bar(q.dokumente.fakten, 'Fakten')}
+                    <p style="font-size:10px; color:#475569; margin-top:2px;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2" style="vertical-align:middle; margin-right:3px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>Nicht jedes Dokument enthält extrahierbare Fakten (Zahlen, Entscheidungen). 60%+ ist normal.</p>
+                </div>
+                <div>
+                    <p style="font-size:11px; color:#64748b; text-transform:uppercase; margin-bottom:8px;">Bilder (${q.bilder.total.toLocaleString()})</p>
+                    ${bar(q.bilder.coverage, 'Vision-Beschreibung')}
+                </div>
+                <div>
+                    <p style="font-size:11px; color:#64748b; text-transform:uppercase; margin-bottom:8px;">Embeddings (${q.embeddings.total.toLocaleString()})</p>
+                    ${bar(q.embeddings.coverage, 'Vektoren-Coverage')}
+                </div>
+            </div>
+        `;
+        // Untagged
+        const u = await fetch(`${API}/api/admin/untagged`).then(r => r.json());
+        document.getElementById('untagged-list').innerHTML = `
+            <p>${u.mails.length} Mails ohne Summary, ${u.dokumente.length} Dokumente ohne Summary</p>
+        `;
+    }
+
+    async function loadAdmin() {
+        // Legacy-Kompatibilität: lädt alle drei
+        loadPipeline();
+        loadSources();
+        loadQuality();
+    }
+    async function loadCharts() {
+        // Trending Topics
+        const trending = await fetch(`${API}/api/charts/trending`).then(r => r.json());
+        const trendIcons = {steigend: '↑', fallend: '↓', stabil: '→', neu: '✦'};
+        const trendColors = {steigend: '#4ade80', fallend: '#f87171', stabil: '#94a3b8', neu: '#22d3ee'};
+        document.getElementById('trending-list').innerHTML = trending.length ? `
+            <table>
+                <tr><th>Thema</th><th>Diese Woche</th><th>Letzte Woche</th><th>Trend</th></tr>
+                ${trending.map(t => `
+                    <tr>
+                        <td style="font-weight:500;">${t.tag}</td>
+                        <td>${t.diese_woche}</td>
+                        <td>${t.letzte_woche}</td>
+                        <td style="color:${trendColors[t.trend]}; font-weight:600;">${trendIcons[t.trend]} ${t.trend}</td>
+                    </tr>
+                `).join('')}
+            </table>
+        ` : '<p style="color:#64748b">Keine Daten für diese Woche</p>';
+
+        // Attention Heatmap
+        const attn = await fetch(`${API}/api/charts/attention`).then(r => r.json());
+        if (attn.kalenderwochen && attn.themen) {
+            const maxVal = Math.max(...attn.themen.flatMap(t => Object.values(t.wochen)));
+            document.getElementById('attention-heatmap').innerHTML = `
+                <table style="font-size:12px;">
+                    <tr><th style="min-width:100px;">Thema</th>${attn.kalenderwochen.map(kw => `<th style="text-align:center; padding:6px 8px; cursor:pointer; color:#06b6d4;" onclick="heatmapClickKW('${kw}')">${kw}</th>`).join('')}</tr>
+                    ${attn.themen.map(t => `
+                        <tr>
+                            <td style="font-weight:500; cursor:pointer; color:#e2e8f0;" onclick="heatmapClickThema('${t.tag}')">${t.tag}</td>
+                            ${attn.kalenderwochen.map(kw => {
+                                const val = t.wochen[kw] || 0;
+                                const opacity = maxVal > 0 ? Math.max(0.1, val / maxVal) : 0;
+                                return `<td style="text-align:center; background:rgba(6,182,212,${opacity}); border-radius:4px; padding:6px 8px; cursor:${val ? 'pointer' : 'default'};" ${val ? `onclick="heatmapClickCell('${t.tag}','${kw}')"` : ''}>${val || ''}</td>`;
+                            }).join('')}
+                        </tr>
+                    `).join('')}
+                </table>
+                <div id="heatmap-detail" style="margin-top:16px;"></div>
+            `;
+        }
+
+        // Project Health
+        const projects = await fetch(`${API}/api/charts/project-health`).then(r => r.json());
+        const ampelColors = {gruen: '#4ade80', gelb: '#fbbf24', rot: '#f87171'};
+        const ampelLabels = {gruen: 'aktiv', gelb: 'ruhig', rot: 'still'};
+        document.getElementById('project-health').innerHTML = projects.length ? `
+            <table>
+                <tr><th>Projekt</th><th>Mails</th><th>Letzte Aktivität</th><th>Status</th></tr>
+                ${projects.slice(0, 20).map(p => `
+                    <tr>
+                        <td style="font-weight:500;">${p.projekt}</td>
+                        <td>${p.mails}</td>
+                        <td>${p.letzte_aktivitaet}</td>
+                        <td><span style="display:inline-flex; align-items:center; gap:6px;"><span style="width:8px; height:8px; border-radius:50%; background:${ampelColors[p.ampel]};"></span> ${ampelLabels[p.ampel]} (${p.tage_seit}d)</span></td>
+                    </tr>
+                `).join('')}
+            </table>
+        ` : '<p style="color:#64748b">Keine Projektdaten</p>';
+
+        // Stale Threads
+        const stale = await fetch(`${API}/api/charts/stale-threads`).then(r => r.json());
+        document.getElementById('stale-threads').innerHTML = stale.length ? `
+            <p style="font-size:12px; color:#64748b; margin-bottom:12px;">Projekte mit ≥2 Mails die seit >14 Tagen keine Aktivität mehr haben. Prüfe ob Follow-up nötig ist.</p>
+            <table>
+                <tr><th>Projekt</th><th>Mails</th><th>Zuletzt</th><th>Still seit</th><th>Empfehlung</th></tr>
+                ${stale.map(s => `
+                    <tr>
+                        <td style="font-weight:500;">${s.projekt}</td>
+                        <td>${s.mails_gesamt}</td>
+                        <td>${s.letzte_aktivitaet}</td>
+                        <td style="color:${s.tage_still > 30 ? '#f87171' : '#fbbf24'}; font-weight:600;">${s.tage_still}d</td>
+                        <td style="font-size:11px; color:#94a3b8;">${s.empfehlung}</td>
+                    </tr>
+                `).join('')}
+            </table>
+        ` : '<p style="color:#64748b">Keine verstummten Projekte – alles aktiv 👍</p>';
+
+        // Graph folgt unten
+    }
+
+    // --- Heatmap Click-Handler ---
+    async function heatmapClickCell(thema, kw) {
+        // Klick auf Zahl: Zeig Mails/Dokumente zu diesem Thema in dieser KW
+        const detail = document.getElementById('heatmap-detail');
+        detail.innerHTML = '<p style="color:#8b949e; font-size:12px;">⏳ Lade Ergebnisse...</p>';
+        const res = await fetch(`${API}/api/charts/attention-detail?tag=${encodeURIComponent(thema)}&kw=${encodeURIComponent(kw)}`).then(r => r.json());
+        detail.innerHTML = `
+            <div class="card" style="padding:16px; border-color:rgba(6,182,212,0.25);">
+                <h3 style="font-size:12px;">"${thema}" in KW ${kw}</h3>
+                ${res.length ? res.map(r => `<div class="result-item"><span class="result-type ${r.typ}">${r.typ}</span><span class="result-title">${r.titel}</span><div class="result-summary">${r.summary || ''}</div><div class="result-meta">${r.datum || ''}</div></div>`).join('') : '<p style="color:#6e7681;">Keine Einträge</p>'}
+            </div>`;
+    }
+    async function heatmapClickThema(thema) {
+        // Klick auf Thema: Nur Quellen im Heatmap-Zeitraum (sichtbare KWs)
+        const detail = document.getElementById('heatmap-detail');
+        detail.innerHTML = '<p style="color:#8b949e; font-size:12px;">⏳ Lade Quellen...</p>';
+        // Erste und letzte sichtbare KW aus der Tabelle lesen
+        const ths = document.querySelectorAll('#attention-heatmap th');
+        const kws = Array.from(ths).slice(1).map(th => th.textContent.trim());
+        const kwStart = kws[0] || '';
+        const kwEnd = kws[kws.length - 1] || '';
+        const res = await fetch(`${API}/api/charts/attention-detail?tag=${encodeURIComponent(thema)}&kw_start=${encodeURIComponent(kwStart)}&kw_end=${encodeURIComponent(kwEnd)}`).then(r => r.json());
+        detail.innerHTML = `
+            <div class="card" style="padding:16px; border-color:rgba(6,182,212,0.25);">
+                <h3 style="font-size:12px;">"${thema}" (${kwStart}–${kwEnd}, ${res.length} Treffer)</h3>
+                ${res.slice(0, 20).map(r => `<div class="result-item"><span class="result-type ${r.typ}">${r.typ}</span><span class="result-title">${r.titel}</span><div class="result-summary">${r.summary || ''}</div><div class="result-meta">${r.datum || ''}</div></div>`).join('')}
+                ${res.length > 20 ? `<p style="color:#6e7681; font-size:12px;">... und ${res.length - 20} weitere</p>` : ''}
+            </div>`;
+    }
+    async function heatmapClickKW(kw) {
+        // Klick auf KW: Alle Themen-Aktivität in dieser Woche
+        const detail = document.getElementById('heatmap-detail');
+        detail.innerHTML = '<p style="color:#8b949e; font-size:12px;">⏳ Lade KW-Details...</p>';
+        const res = await fetch(`${API}/api/charts/attention-detail?kw=${encodeURIComponent(kw)}`).then(r => r.json());
+        detail.innerHTML = `
+            <div class="card" style="padding:16px; border-color:rgba(6,182,212,0.25);">
+                <h3 style="font-size:12px;">Aktivität in KW ${kw} (${res.length} Einträge)</h3>
+                ${res.slice(0, 20).map(r => `<div class="result-item"><span class="result-type ${r.typ}">${r.typ}</span><span class="result-title">${r.titel}</span><div class="result-summary">${r.summary || ''}</div><div class="result-meta">${r.datum || ''} ${r.tags || ''}</div></div>`).join('')}
+                ${res.length > 20 ? `<p style="color:#6e7681; font-size:12px;">... und ${res.length - 20} weitere</p>` : ''}
+            </div>`;
+    }
+
+    // --- Sub-Tab Navigation ---
+    function showSection(tabId, sectionId) {
+        const tab = document.getElementById(tabId);
+        tab.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+        tab.querySelectorAll('.subtab-nav button').forEach(b => b.classList.remove('active'));
+        document.getElementById(sectionId).classList.add('active');
+        event.target.classList.add('active');
+    }
+
+    // --- LLM Pipeline UI ---
+    let pipelineInterval = null;
+
+    async function loadLLMStatus() {
+        try {
+            const config = await fetch(`${API}/api/admin/llm-config`).then(r => r.json());
+            document.getElementById('llm-url').value = config.url || '';
+            const health = await fetch(`${API}/api/admin/llm-health`).then(r => r.json());
+            const dot = document.getElementById('llm-dot');
+            const text = document.getElementById('llm-text');
+            const latency = document.getElementById('llm-latency');
+            const models = document.getElementById('llm-models');
+            if (health.status === 'online') {
+                dot.style.background = '#4ade80';
+                text.textContent = `Online`;
+                text.style.color = '#4ade80';
+                latency.textContent = `${health.latency_ms}ms`;
+                models.textContent = `Modelle: ${health.models.join(', ')}`;
+            } else {
+                dot.style.background = '#f87171';
+                text.textContent = `Offline`;
+                text.style.color = '#f87171';
+                latency.textContent = '';
+                models.textContent = health.error || '';
+            }
+        } catch(e) {
+            document.getElementById('llm-dot').style.background = '#6e7681';
+            document.getElementById('llm-text').textContent = 'Fehler';
+        }
+    }
+
+    async function testLLM() {
+        const url = document.getElementById('llm-url').value.trim();
+        if (!url) return;
+        document.getElementById('llm-text').textContent = '⏳ Teste...';
+        document.getElementById('llm-text').style.color = '#d29922';
+        // Temporär URL setzen für den Test
+        await fetch(`${API}/api/admin/llm-config`, {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url})});
+        await loadLLMStatus();
+    }
+
+    async function saveLLMConfig() {
+        const url = document.getElementById('llm-url').value.trim();
+        if (!url) return;
+        await fetch(`${API}/api/admin/llm-config`, {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url})});
+        await loadLLMStatus();
+    }
+
+    async function scanNetwork() {
+        const scanBtn = event.target;
+        scanBtn.disabled = true;
+        scanBtn.textContent = '⏳...';
+        const resultsDiv = document.getElementById('llm-scan-results');
+        const listDiv = document.getElementById('llm-scan-list');
+        resultsDiv.style.display = 'block';
+        listDiv.innerHTML = '<span style="color:#d29922; font-size:12px;">Scanne Netzwerk...</span>';
+        
+        try {
+            const res = await fetch(`${API}/api/admin/llm-scan`).then(r => r.json());
+            if (res.found && res.found.length > 0) {
+                listDiv.innerHTML = res.found.map(s => `
+                    <button onclick="document.getElementById('llm-url').value='${s.url}'; testLLM();" 
+                        style="background:#0d1117; border:1px solid #238636; border-radius:6px; padding:6px 12px; color:#4ade80; cursor:pointer; font-size:12px;">
+                        ${s.url} <span style="color:#6e7681;">(${s.models ? s.models.length + ' Modelle' : s.latency + 'ms'})</span>
+                    </button>
+                `).join('');
+            } else {
+                listDiv.innerHTML = '<span style="color:#6e7681; font-size:12px;">Keine LLM-Server im Netzwerk gefunden</span>';
+            }
+        } catch(e) {
+            listDiv.innerHTML = `<span style="color:#f87171; font-size:12px;">Scan fehlgeschlagen: ${e.message}</span>`;
+        }
+        scanBtn.disabled = false;
+        scanBtn.textContent = '🔍 Scan';
+    }
+
+    async function loadPipelineStatus() {
+        try {
+            const data = await fetch(`${API}/api/admin/pipeline-status`).then(r => r.json());
+            const grid = document.getElementById('pipeline-grid');
+            const stageColors = {tagging:'#8957e5', embeddings:'#1f6feb', vision:'#d29922', graph:'#06b6d4', topics:'#238636'};
+            const stageModels = {tagging:'text', embeddings:'embed', vision:'vision', graph:'–', topics:'–'};
+            const stageDescriptions = {
+                tagging: 'Summary + Tags per LLM',
+                embeddings: 'Vektoren für semantische Suche',
+                vision: 'Bilder per Vision-LLM beschreiben',
+                graph: 'Beziehungsnetzwerk berechnen',
+                topics: 'Themen-Cluster erkennen'
+            };
+            
+            grid.innerHTML = Object.entries(data.stages).map(([key, s]) => {
+                const pct = s.total > 0 ? Math.round(s.done / s.total * 100) : 100;
+                const color = stageColors[key] || '#6e7681';
+                const statusIcons = {
+                    running: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>`,
+                    pending: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#d29922" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+                    done: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`
+                };
+                const statusIcon = s.running ? statusIcons.running : (s.pending > 0 ? statusIcons.pending : statusIcons.done);
+                const modelType = stageModels[key];
+                const desc = stageDescriptions[key];
+                // Check model availability
+                let modelWarning = '';
+                if (data.model_status && modelType !== '–') {
+                    const ms = data.model_status[modelType];
+                    if (ms && !ms.available) {
+                        modelWarning = `<div style="font-size:10px; color:#f87171; margin-top:4px;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2" style="vertical-align:middle; margin-right:3px;"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>${ms.needed}</div>`;
+                    }
+                }
+                return `
+                    <div style="background:#0d1117; border:1px solid ${s.running ? color : '#2f3540'}; border-radius:8px; padding:14px 12px; display:flex; flex-direction:column; align-items:center; min-height:200px; ${s.running ? 'box-shadow:0 0 8px '+color+'40;' : ''}">
+                        <div style="font-size:11px; color:#8b949e; text-transform:uppercase; font-weight:600; letter-spacing:0.5px;">${s.label}</div>
+                        <div style="font-size:22px; margin:8px 0;">${statusIcon}</div>
+                        <div style="font-size:13px; color:#e2e8f0; font-weight:500;">${s.done.toLocaleString()} <span style="color:#6e7681; font-weight:400;">/ ${s.total.toLocaleString()}</span></div>
+                        ${s.pending > 0 ? `<div style="font-size:11px; color:#d29922; margin-top:2px;">${s.pending.toLocaleString()} offen</div>` : ''}
+                        <div style="font-size:10px; color:#6e7681; margin-top:4px;">${desc}</div>
+                        ${modelWarning}
+                        <div style="width:100%; background:rgba(100,116,139,0.2); border-radius:3px; height:4px; margin-top:8px; overflow:hidden;">
+                            <div style="background:${color}; height:100%; width:${pct}%; border-radius:3px;"></div>
+                        </div>
+                        ${s.last_run ? `<div style="font-size:10px; color:#6e7681; margin-top:6px;">🕐 ${s.last_run}</div>` : ''}
+                        <div style="margin-top:auto; padding-top:12px;">
+                            <button onclick="pipelineStart('${key}')" style="background:${color}; border:none; border-radius:4px; padding:5px 14px; color:white; cursor:pointer; font-size:11px; opacity:${s.running ? 0.4 : 1};" ${s.running ? 'disabled' : ''}>▶ Start</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Model status banner
+            if (data.model_status) {
+                let warnings = [];
+                for (const [type, ms] of Object.entries(data.model_status)) {
+                    if (!ms.available) warnings.push(`<span style="color:#f87171;">⚠️ ${ms.needed} (${ms.role})</span>`);
+                }
+                const modelBanner = document.getElementById('pipeline-model-status');
+                if (modelBanner) {
+                    if (warnings.length > 0) {
+                        modelBanner.style.display = 'block';
+                        modelBanner.innerHTML = `<div style="background:rgba(248,113,113,0.08); border:1px solid rgba(248,113,113,0.3); border-radius:6px; padding:8px 12px; font-size:12px; margin-top:12px;">Fehlende Modelle auf dem Server: ${warnings.join(', ')}</div>`;
+                    } else {
+                        modelBanner.style.display = 'none';
+                    }
+                }
+            }
+
+            // Auto-Refresh wenn was läuft
+            if (data.running_any && !pipelineInterval) {
+                pipelineInterval = setInterval(loadPipelineStatus, 3000);
+            } else if (!data.running_any && pipelineInterval) {
+                clearInterval(pipelineInterval);
+                pipelineInterval = null;
+            }
+        } catch(e) {
+            console.error('Pipeline status error:', e);
+        }
+    }
+
+    async function pipelineStart(stage) {
+        const res = await fetch(`${API}/api/admin/pipeline/start/${stage}`, {method:'POST'}).then(r=>r.json());
+        if (res.error) {
+            alert(res.error);
+        } else {
+            loadPipelineStatus();
+            if (!pipelineInterval) pipelineInterval = setInterval(loadPipelineStatus, 3000);
+        }
+    }
+
+    async function pipelineStop() {
+        if (!confirm('Laufende Pipeline-Prozesse stoppen?')) return;
+        await fetch(`${API}/api/admin/pipeline/stop`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({stage:'all'})});
+        setTimeout(loadPipelineStatus, 1000);
+    }
+
+    async function pipelineRunAll() {
+        const res = await fetch(`${API}/api/admin/pipeline/run-all`, {method:'POST'}).then(r=>r.json());
+        if (res.error) {
+            alert(res.error);
+        } else {
+            loadPipelineStatus();
+            if (!pipelineInterval) pipelineInterval = setInterval(loadPipelineStatus, 3000);
+        }
+    }
+
+    // Init
+    loadStats();
+    loadCalendar();
+    // Dynamische Doku-Werte laden
+    fetch(`${API}/api/stats`).then(r=>r.json()).then(s => {
+        const el1 = document.getElementById('docs-embed-count');
+        const el2 = document.getElementById('docs-total-entries');
+        const el3 = document.getElementById('docs-bilder-count');
+        if (el1) el1.textContent = (s.embeddings || 0).toLocaleString();
+        if (el2) el2.textContent = ((s.mails || 0) + (s.dokumente || 0)).toLocaleString();
+        if (el3) el3.textContent = (s.bilder_beschrieben || 0).toLocaleString() + '+';
+    });
+    // Auto-Refresh Stats alle 60 Sekunden
+    setInterval(loadStats, 60000);
+
+    // Graph-Visualisierung
+    let graphNetwork = null;
+    async function loadGraph() {
+        const person = document.getElementById('graph-person').value.trim();
+        const limit = document.getElementById('graph-limit').value || 20;
+        const res = await fetch(`${API}/api/charts/graph?person=${encodeURIComponent(person)}&limit=${limit}`).then(r => r.json());
+
+        if (!res.nodes || res.nodes.length === 0) {
+            document.getElementById('graph-info').textContent = 'Keine Daten gefunden.';
+            return;
+        }
+
+        const container = document.getElementById('graph-container');
+        const colors = ['#06b6d4','#4ade80','#f59e0b','#f87171','#a78bfa','#fb923c','#38bdf8','#34d399','#fbbf24','#c084fc'];
+
+        const nodes = new vis.DataSet(res.nodes.map(n => ({
+            id: n.id,
+            label: n.label,
+            title: n.title,
+            color: { background: colors[n.group % colors.length], border: 'rgba(255,255,255,0.2)' },
+            font: { color: '#e2e8f0', size: 11 },
+            shape: 'dot',
+            size: 12
+        })));
+
+        const edges = new vis.DataSet(res.edges.map(e => ({
+            from: e.from,
+            to: e.to,
+            value: Math.log(e.value + 1),
+            title: e.title,
+            color: { color: 'rgba(6,182,212,0.3)', highlight: '#06b6d4' }
+        })));
+
+        const options = {
+            physics: { solver: 'forceAtlas2Based', forceAtlas2Based: { gravitationalConstant: -30, springLength: 100 } },
+            interaction: { hover: true, tooltipDelay: 100 },
+            nodes: { borderWidth: 1 },
+            edges: { smooth: { type: 'continuous' } },
+            layout: { improvedLayout: true }
+        };
+
+        if (graphNetwork) graphNetwork.destroy();
+        graphNetwork = new vis.Network(container, { nodes, edges }, options);
+        document.getElementById('graph-info').textContent = `${res.nodes.length} Personen, ${res.edges.length} Verbindungen`;
+
+        // Klick auf Knoten → Netzwerk dieser Person laden
+        graphNetwork.on('click', function(params) {
+            if (params.nodes.length > 0) {
+                const clickedPerson = params.nodes[0];
+                document.getElementById('graph-person').value = clickedPerson;
+                loadGraph();
+            } else if (params.edges.length > 0) {
+                // Klick auf Kante → Detail-Liste anzeigen
+                const edgeId = params.edges[0];
+                const edge = edges.get(edgeId);
+                if (edge) {
+                    const info = document.getElementById('graph-info');
+                    info.innerHTML = `<div style="margin-top:12px; padding:16px; background:rgba(15,23,42,0.6); border:1px solid rgba(6,182,212,0.15); border-radius:12px;">
+                        <h4 style="color:#06b6d4; margin-bottom:12px; font-size:13px;">${edge.from} ↔ ${edge.to}</h4>
+                        <p style="font-size:11px; color:#475569;">Lade...</p>
+                    </div>`;
+                    // Person-Profil laden (enthält Mails + Dokumente)
+                    const searchName = edge.from.includes('Binnewerg') ? edge.to : edge.from;
+                    
+                    fetch(`${API}/api/person/${encodeURIComponent(searchName)}`).then(r=>r.json()).then(data => {
+                        let html = `<div style="margin-top:12px; padding:16px; background:rgba(15,23,42,0.6); border:1px solid rgba(6,182,212,0.15); border-radius:12px;">
+                            <h4 style="color:#06b6d4; margin-bottom:12px; font-size:13px;">${edge.from} ↔ ${edge.to}</h4>`;
+                        
+                        const mails = data.mails || [];
+                        const docs = data.dokumente || [];
+                        
+                        if (mails.length) {
+                            mails.slice(0, 5).forEach(m => {
+                                html += `<div class="result-item">
+                                    <span class="result-type mail">MAIL</span>
+                                    <span class="result-title">${m.betreff || ''}</span>
+                                    <div class="result-summary">${m.summary || ''}</div>
+                                    <div class="result-meta">${m.datum || ''}</div>
+                                </div>`;
+                            });
+                        }
+                        
+                        if (docs.length) {
+                            docs.slice(0, 5).forEach(d => {
+                                html += `<div class="result-item">
+                                    <span class="result-type dokument">DOK</span>
+                                    <span class="result-title">${d.dateiname || ''}</span>
+                                    <div class="result-summary">${d.summary || ''}</div>
+                                </div>`;
+                            });
+                        }
+                        
+                        if (!mails.length && !docs.length) {
+                            html += '<p style="color:#475569; font-size:12px;">Verbindung basiert auf gemeinsamen Meetings oder Dokument-Co-Occurence</p>';
+                        }
+                        
+                        html += '</div>';
+                        info.innerHTML = html;
+                    }).catch(() => {
+                        info.innerHTML = `<div style="margin-top:12px; padding:16px;"><p style="color:#475569;">Fehler beim Laden</p></div>`;
+                    });
+                }
+            }
+        });
+    }
+    </script>
+</body>
+</html>

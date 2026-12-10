@@ -1,0 +1,6 @@
+{
+  "provider": "local",
+  "base_url": "http://localhost:11434/v1",
+  "model": "qwen2.5:14b",
+  "embedding_model": "bge-m3"
+}

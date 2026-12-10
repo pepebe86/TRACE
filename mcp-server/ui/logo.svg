@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 350" width="100%" height="100%">
+  <defs>
+    <style>
+      .circuit-line {
+        fill: none;
+        stroke: #06b6d4;
+        stroke-width: 12;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .circuit-node {
+        fill: #06b6d4;
+      }
+      .subtext {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        font-size: 20px;
+        font-weight: 500;
+        fill: #06b6d4;
+        letter-spacing: 0.6em;
+        opacity: 0.9;
+      }
+    </style>
+  </defs>
+
+  <!-- Continuous Single-Stroke Circuit Path for "TRACE" -->
+  <path class="circuit-line" d="
+    M 85,100
+    L 185,100
+    M 135,100
+    L 135,220
+    L 185,220
+    L 235,220
+    L 235,100
+    L 285,100
+    L 285,160
+    L 235,160
+    L 285,160
+    L 285,220
+    L 335,220
+    L 335,160
+    L 385,100
+    L 435,160
+    L 435,220
+    M 355,180
+    L 415,180
+    M 435,220
+    L 485,220
+    L 485,100
+    L 585,100
+    M 485,220
+    L 585,220
+    M 585,100
+    L 635,100
+    L 635,160
+    L 735,160
+    M 635,160
+    L 635,220
+    L 735,220
+  " />
+
+  <!-- Circuit Connection Nodes / Terminals -->
+  <!-- T -->
+  <circle class="circuit-node" cx="85" cy="100" r="10" />
+  <!-- R -->
+  <circle class="circuit-node" cx="285" cy="220" r="10" />
+  <!-- A -->
+  <circle class="circuit-node" cx="335" cy="220" r="10" />
+  <!-- C -->
+  <circle class="circuit-node" cx="585" cy="100" r="10" />
+  <circle class="circuit-node" cx="585" cy="220" r="10" />
+  <!-- E -->
+  <circle class="circuit-node" cx="735" cy="160" r="10" />
+  <circle class="circuit-node" cx="735" cy="220" r="10" />
+
+  <!-- Subtitle Text -->
+  <text x="410" y="285" class="subtext" text-anchor="middle">TOTAL RECALL AND CONTEXT ENGINE</text>
+</svg>
