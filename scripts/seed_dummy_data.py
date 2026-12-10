@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """
-Erzeugt frische SQLite-Datenbanken (kontext.db & kontext_archiv.db) mit fiktiven Dummy-Daten
+Erzeugt frische SQLite-Datenbanken (kontext.db & kontext_archiv.db) mit umfangreichen,
+fiktiven Dummy-Daten (ca. 350 Mails, 50 Dokumente, Kontakte, Kalender, OneNote, Graph)
 für die Trace v1 Beta-Version.
 """
 
 import json
+import random
 import sqlite3
+from datetime import datetime, timedelta
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -15,8 +18,59 @@ TAGESKONTEXT_DIR = DATA_DIR / "tageskontext"
 KONTEXT_DB = DATA_DIR / "kontext.db"
 ARCHIV_DB = DATA_DIR / "kontext_archiv.db"
 
+random.seed(42)
 
-def create_kontext_db(db_path: Path) -> None:
+
+CONTACTS = [
+    ("Anna Weber", "anna.weber@acme-tech.example", "Kollegin", "IT-Architektur", "Lead Architect", "Acme Tech GmbH", 1, "internal"),
+    ("Max Mustermann", "max.mustermann@acme-tech.example", "Projektleiter", "PMO", "Senior Project Manager", "Acme Tech GmbH", 2, "internal"),
+    ("Dr. Lukas Meyer", "lukas.meyer@partner-cloud.example", "Externer Partner", "Cloud Solutions", "Principal Consultant", "Partner Cloud AG", 3, "external"),
+    ("Sarah Lindner", "sarah.lindner@acme-tech.example", "Controlling", "Finanzen", "Head of Controlling", "Acme Tech GmbH", 4, "internal"),
+    ("Tobias Richter", "tobias.richter@acme-tech.example", "DevOps", "Plattform", "Staff SRE", "Acme Tech GmbH", 5, "internal"),
+    ("Elena Becker", "elena.becker@acme-tech.example", "Security", "InfoSec", "CISO", "Acme Tech GmbH", 6, "internal"),
+    ("Jonas Hofmann", "jonas.hofmann@acme-tech.example", "Data", "BI & Analytics", "Data Engineer", "Acme Tech GmbH", 7, "internal"),
+    ("Miriam Schäfer", "miriam.schaefer@legal-consult.example", "Rechtsberatung", "Legal", "Fachanwältin IT-Recht", "Legal Consult", 8, "external"),
+    ("Stefan Braun", "stefan.braun@acme-tech.example", "Produkt", "Product Management", "VP Product", "Acme Tech GmbH", 9, "internal"),
+    ("Katrin Wolf", "katrin.wolf@acme-tech.example", "HR", "People & Culture", "HR Business Partner", "Acme Tech GmbH", 10, "internal"),
+]
+
+PROJECTS = [
+    ("Projekt Aurora", "/Projekte/Aurora", "Ablösung der Legacy-Schnittstellen durch eine modulare API-Plattform.", "aktiv"),
+    ("Cloud Migration 2026", "/Projekte/Cloud_Migration", "Schrittweise Migration der internen Workloads in die EU-Cloud.", "aktiv"),
+    ("Q4 Budgetplanung", "/Finanzen/Q4_2026", "Abstimmung der IT- und Infrastruktur-Budgets für Q4.", "in_review"),
+    ("Zero Trust Rollout", "/Security/Zero_Trust", "Einführung von mTLS, SSO und Hardware-Keys im gesamten Unternehmen.", "aktiv"),
+    ("Data Lakehouse", "/Data/Lakehouse", "Konsolidierung der Reporting-Pipelines auf ein modernes Lakehouse.", "aktiv"),
+    ("KI-Assistenz Pilot", "/Innovation/KI_Pilot", "Evaluation lokaler LLM-Workflows und MCP-Server für Wissensarbeit.", "aktiv"),
+]
+
+MAIL_TOPICS = [
+    ("API-Gateway Spezifikation", "api,architektur,aurora", "Projekt Aurora"),
+    ("Rate-Limiting & OAuth2 Review", "security,api,oauth", "Projekt Aurora"),
+    ("Lasttest-Ergebnisse Cluster Frankfurt", "cloud,performance,migration", "Cloud Migration 2026"),
+    ("DNS-Umstellung & Cutover-Planung", "cloud,netzwerk,cutover", "Cloud Migration 2026"),
+    ("Freigabe Q4 Budgetentwurf", "budget,q4,finanzen", "Q4 Budgetplanung"),
+    ("Lizenzkosten-Prognose 2027", "lizenzen,finanzen,planung", "Q4 Budgetplanung"),
+    ("mTLS Zertifikatsrotation", "security,mtls,zerotrust", "Zero Trust Rollout"),
+    ("Pentest-Bericht & Maßnahmenplan", "security,pentest,audit", "Zero Trust Rollout"),
+    ("ETL-Pipeline Latenzoptimierung", "data,etl,lakehouse", "Data Lakehouse"),
+    ("Schema-Governance für Event-Streams", "data,kafka,governance", "Data Lakehouse"),
+    ("MCP-Server Prototyp & Tooling", "ki,mcp,llm", "KI-Assistenz Pilot"),
+    ("Datenschutz-Folgenabschätzung KI", "ki,dsgvo,legal", "KI-Assistenz Pilot"),
+]
+
+DOC_TEMPLATES = [
+    ("Architektur_Konzept", "md", "Architekturentscheidungen, Komponentenübersicht und Schnittstellenbeschreibung."),
+    ("Migrationsplan", "pdf", "Phasenplan, Risiken, Rollback-Strategie und Meilensteine."),
+    ("Budget_Kalkulation", "xlsx", "Kostenaufstellung, Lizenzvergleich und Forecast nach Quartalen."),
+    ("Security_Audit", "pdf", "Schwachstellenanalyse, CVSS-Bewertung und Maßnahmen-Tracking."),
+    ("Meeting_Protokoll", "docx", "Zusammenfassung der Beschlüsse, Action Items und Verantwortlichkeiten."),
+    ("API_Referenz", "md", "Endpunkte, Authentifizierung, Fehlercodes und Beispiel-Payloads."),
+    ("Betriebshandbuch", "md", "Runbooks, Monitoring-Alerts, Eskalationspfade und Backup-Prozeduren."),
+    ("Vertragsentwurf", "docx", "Leistungsbeschreibung, SLA-Definitionen und Datenschutzvereinbarung."),
+]
+
+
+def create_kontext_db(db_path: Path) -> list[tuple]:
     if db_path.exists():
         db_path.unlink()
 
@@ -173,177 +227,163 @@ def create_kontext_db(db_path: Path) -> None:
         CREATE INDEX idx_emb_topics ON embedding_topics(cluster_id);
     """)
 
-    # Dummy-Kontakte
-    kontakte = [
-        ("Anna Weber", "anna.weber@acme-tech.example", 42, "2026-10-08", "Kollegin", "IT-Architektur", "Lead Architect", "Acme Tech GmbH", 1, "internal", "mails,kalender"),
-        ("Max Mustermann", "max.mustermann@acme-tech.example", 31, "2026-10-07", "Projektleiter", "PMO", "Senior Project Manager", "Acme Tech GmbH", 2, "internal", "mails,kalender"),
-        ("Dr. Lukas Meyer", "lukas.meyer@partner-cloud.example", 18, "2026-10-05", "Externer Partner", "Cloud Solutions", "Principal Consultant", "Partner Cloud AG", 3, "external", "mails"),
-        ("Sarah Lindner", "sarah.lindner@acme-tech.example", 25, "2026-10-09", "Controlling", "Finanzen", "Head of Controlling", "Acme Tech GmbH", 4, "internal", "mails,kalender"),
-    ]
+    # Kontakte
     cur.executemany("""
         INSERT INTO kontakte (name, email, mail_count, last_contact, relationship, oe, title, company, relevance_rank, person_type, sources)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, kontakte)
+    """, [
+        (name, email, random.randint(15, 65), "2026-10-09", rel, oe, title, comp, rank, ptype, "mails,kalender")
+        for name, email, rel, oe, title, comp, rank, ptype in CONTACTS
+    ])
 
-    # Dummy-Projekte
-    projekte = [
-        ("Projekt Aurora", "/Projekte/Aurora", "Ablösung der Legacy-Schnittstellen durch eine modulare API-Plattform.", "aktiv", "2026-10-09"),
-        ("Cloud Migration 2026", "/Projekte/Cloud_Migration", "Schrittweise Migration der internen Workloads in die EU-Cloud.", "aktiv", "2026-10-08"),
-        ("Q4 Budgetplanung", "/Finanzen/Q4_2026", "Abstimmung der IT- und Infrastruktur-Budgets für Q4.", "in_review", "2026-10-07"),
-    ]
+    # Projekte
     cur.executemany("""
         INSERT INTO projekte (name, ordner, beschreibung, status, letzte_aktivitaet)
         VALUES (?, ?, ?, ?, ?)
-    """, projekte)
+    """, [
+        (name, ordner, desc, status, "2026-10-09")
+        for name, ordner, desc, status in PROJECTS
+    ])
 
-    # Dummy-Gruppen
-    gruppen = [
-        ("Architektur-Board", "architektur-board@acme-tech.example", 15, "Anna Weber, Max Mustermann"),
-        ("Cloud-Taskforce", "cloud-taskforce@acme-tech.example", 22, "Anna Weber, Dr. Lukas Meyer, Max Mustermann"),
-    ]
+    # Gruppen
     cur.executemany("""
         INSERT INTO gruppen (name, email, frequency, members)
         VALUES (?, ?, ?, ?)
-    """, gruppen)
+    """, [
+        ("Architektur-Board", "architektur-board@acme-tech.example", 24, "Anna Weber, Max Mustermann, Tobias Richter"),
+        ("Cloud-Taskforce", "cloud-taskforce@acme-tech.example", 31, "Anna Weber, Dr. Lukas Meyer, Max Mustermann, Tobias Richter"),
+        ("Security-Circle", "security@acme-tech.example", 18, "Elena Becker, Tobias Richter, Miriam Schäfer"),
+        ("Product-Leadership", "product@acme-tech.example", 14, "Stefan Braun, Max Mustermann, Sarah Lindner"),
+    ])
 
-    # Dummy-Mails
-    mails = [
-        (
-            "2026-10-09 09:15:00",
-            "Anna Weber",
-            "anna.weber@acme-tech.example",
-            "API-Gateway Spezifikation für Projekt Aurora",
-            "Hallo zusammen,\n\nich habe die finale OpenAPI-Spezifikation für Projekt Aurora im Ordner abgelegt. Bitte prüft bis Freitag insbesondere die Rate-Limiting-Regeln.\n\nViele Grüße\nAnna",
-            "2026-10",
-            1,
-            1,
-            "Finale OpenAPI-Spezifikation für Projekt Aurora bereit zur Prüfung bis Freitag.",
-            "api,architektur,aurora",
-            "Projekt Aurora",
-            1,
-        ),
-        (
-            "2026-10-08 14:30:00",
-            "Max Mustermann",
-            "max.mustermann@acme-tech.example",
-            "Status-Update: Cloud Migration 2026 - Meilenstein 2",
-            "Hi,\n\ndie Test-Cluster in Frankfurt laufen stabil. Nächste Woche starten wir mit der Lasttest-Phase gemeinsam mit Dr. Lukas Meyer.\n\nBeste Grüße\nMax",
-            "2026-10",
-            1,
-            0,
-            "Test-Cluster laufen stabil; Lasttests starten nächste Woche.",
-            "cloud,migration,meilenstein",
-            "Cloud Migration 2026",
-            2,
-        ),
-        (
-            "2026-10-07 11:05:00",
-            "Sarah Lindner",
-            "sarah.lindner@acme-tech.example",
-            "Freigabe Q4 Budgetentwurf",
-            "Hallo,\n\nbitte sendet mir bis Mittwoch eure aktualisierten Schätzungen für die Cloud-Lizenzen im Q4.\n\nDanke und Gruß\nSarah",
-            "2026-10",
-            0,
-            0,
-            "Anforderung der aktualisierten Cloud-Lizenzschätzungen für Q4 bis Mittwoch.",
-            "budget,q4,finanzen",
-            "Q4 Budgetplanung",
-            3,
-        ),
-    ]
+    # 350 Mails über die letzten ~180 Tage
+    base_date = datetime(2026, 10, 10, 17, 0, 0)
+    mails_data = []
+    archiv_mails = []
+
+    for i in range(1, 351):
+        sender = random.choice(CONTACTS)
+        topic_title, tags, projekt = random.choice(MAIL_TOPICS)
+        dt = base_date - timedelta(hours=random.randint(1, 180 * 24), minutes=random.randint(0, 59))
+        date_str = dt.strftime("%Y-%m-%d %H:%M:%S")
+        month_str = dt.strftime("%Y-%m")
+        subject = f"{topic_title} (#{i:03d})"
+        body = (
+            f"Hallo zusammen,\n\n"
+            f"hier ist das aktuelle Update zum Thema '{topic_title}' im Rahmen von {projekt}.\n"
+            f"Bitte prüft die offenen Punkte bis Ende der Woche und gebt kurzes Feedback.\n\n"
+            f"Viele Grüße\n{sender[0].split()[0]}"
+        )
+        summary = f"Update zu {topic_title} ({projekt}) von {sender[0]}."
+        is_read = 1 if i > 25 else 0
+        has_att = 1 if i % 4 == 0 else 0
+
+        mails_data.append((
+            date_str, sender[0], sender[1], subject, body, month_str,
+            is_read, has_att, summary, tags, projekt, i
+        ))
+        archiv_mails.append((i, subject, body, sender[0], date_str))
+
     cur.executemany("""
         INSERT INTO mails (date, sender_name, sender_email, subject, body, month, is_read, has_attachments, summary, tags, projekt, archiv_id)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, mails)
+    """, mails_data)
 
-    # Dummy-Kalender
-    kalender = [
-        ("2026-10-12 10:00:00", "2026-10-12 11:00:00", "Aurora Architecture Review", "Anna Weber", "Raum Berlin / Teams", 0, "Anna Weber, Max Mustermann"),
-        ("2026-10-13 14:00:00", "2026-10-13 15:00:00", "Cloud Migration Sync", "Max Mustermann", "Microsoft Teams", 0, "Max Mustermann, Dr. Lukas Meyer, Anna Weber"),
-        ("2026-10-15 09:30:00", "2026-10-15 10:30:00", "Q4 Budget Abstimmung", "Sarah Lindner", "Raum München", 0, "Sarah Lindner, Max Mustermann"),
-    ]
-    cur.executemany("""
-        INSERT INTO kalender (start_time, end_time, subject, organizer, location, is_all_day, attendees)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-    """, kalender)
+    # 50 Dokumente
+    docs_data = []
+    archiv_docs = []
+    for i in range(1, 51):
+        proj_name, proj_ordner, _, _ = PROJECTS[i % len(PROJECTS)]
+        tmpl_name, typ, desc = DOC_TEMPLATES[i % len(DOC_TEMPLATES)]
+        author = CONTACTS[i % len(CONTACTS)][0]
+        dt = (base_date - timedelta(days=random.randint(1, 120))).strftime("%Y-%m-%d")
+        filename = f"{tmpl_name}_{i:02d}.{typ}"
+        pfad = f"{proj_ordner}/{filename}"
+        rohtext = f"# {tmpl_name.replace('_', ' ')} ({proj_name})\n\nAutor: {author}\nDatum: {dt}\n\n{desc}\n\nInhaltlicher Entwurf #{i:02d} für {proj_name}."
+        summary = f"{desc} (Projekt: {proj_name})"
+        tags = f"{typ},{proj_name.lower().replace(' ', '_')},{tmpl_name.lower()}"
+        groesse = random.randint(18, 1450)
 
-    # Dummy-Dokumente
-    dokumente = [
-        (
-            "/Projekte/Aurora/Aurora_API_Spec_v1.md",
-            "Aurora_API_Spec_v1.md",
-            "/Projekte/Aurora",
-            "md",
-            48,
-            "2026-10-09",
-            "# Projekt Aurora API Spezifikation\n\nModulares REST/MCP Gateway mit OAuth2 und Rate-Limiting.",
-            "Technische Spezifikation des Projekt Aurora API-Gateways.",
-            "api,spec,aurora",
-            "Anna Weber",
-            "Projekt Aurora",
-        ),
-        (
-            "/Projekte/Cloud_Migration/Migrationsplan_2026.pdf",
-            "Migrationsplan_2026.pdf",
-            "/Projekte/Cloud_Migration",
-            "pdf",
-            312,
-            "2026-10-06",
-            "Migrationsplan Phase 1-3: Datenbanken, Worker-Nodes, Monitoring.",
-            "Dreiphasiger Migrationsplan für die Cloud-Infrastruktur 2026.",
-            "cloud,migration,plan",
-            "Max Mustermann, Dr. Lukas Meyer",
-            "Cloud Migration 2026",
-        ),
-    ]
+        docs_data.append((pfad, filename, proj_ordner, typ, groesse, dt, rohtext, summary, tags, author, proj_name))
+        archiv_docs.append((i, filename, pfad, rohtext))
+
     cur.executemany("""
         INSERT INTO dokumente (pfad, dateiname, ordner, typ, groesse_kb, geaendert, rohtext, summary, tags, personen, projekt)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, dokumente)
+    """, docs_data)
 
-    # Dummy-OneNote
-    onenote = [
-        ("Architektur", "Aurora", "Entscheidungslog", "ADR-001: Einsatz von SQLite + FTS5 für lokalen Kontext-Index.", "2026-10-08", "Architekturentscheidung für lokalen Index.", "adr,sqlite,aurora", "Projekt Aurora"),
-    ]
+    # 24 Kalendertermine
+    kalender_data = []
+    for i in range(24):
+        start_dt = datetime(2026, 10, 5, 9, 0) + timedelta(days=i, hours=random.choice([0, 1, 3, 5]))
+        end_dt = start_dt + timedelta(hours=1)
+        org = random.choice(CONTACTS)[0]
+        proj_name = random.choice(PROJECTS)[0]
+        attendees = ", ".join(c[0] for c in random.sample(CONTACTS, 3))
+        kalender_data.append((
+            start_dt.strftime("%Y-%m-%d %H:%M:%S"),
+            end_dt.strftime("%Y-%m-%d %H:%M:%S"),
+            f"{proj_name} Sync #{i+1}",
+            org,
+            random.choice(["Microsoft Teams", "Raum Berlin", "Raum München", "Hybrid"]),
+            0,
+            attendees,
+        ))
+    cur.executemany("""
+        INSERT INTO kalender (start_time, end_time, subject, organizer, location, is_all_day, attendees)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    """, kalender_data)
+
+    # OneNote-Notizen
     cur.executemany("""
         INSERT INTO onenote (notizbuch, abschnitt, seite, inhalt, geaendert, summary, tags, projekt)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    """, onenote)
+    """, [
+        ("Architektur", "Aurora", "ADR-001 SQLite & FTS5", "Einsatz von SQLite + FTS5 für lokalen Kontext-Index.", "2026-10-08", "Architekturentscheidung für lokalen Index.", "adr,sqlite,aurora", "Projekt Aurora"),
+        ("Cloud", "Frankfurt", "Cutover Checkliste", "1. DNS TTL senken\n2. Read-Replica promoten\n3. Smoke-Tests", "2026-10-07", "Checkliste für Cloud Cutover.", "cloud,cutover,checkliste", "Cloud Migration 2026"),
+        ("Security", "Zero Trust", "mTLS Rollout Phasen", "Phase 1: Staging, Phase 2: Interne APIs, Phase 3: Edge.", "2026-10-06", "Stufenplan für mTLS-Einführung.", "mtls,security,zerotrust", "Zero Trust Rollout"),
+    ])
 
-    # Dummy-Graph & Topics
+    # Graph-Kanten & Cluster
+    kanten = []
+    for idx_a in range(len(CONTACTS)):
+        for idx_b in range(idx_a + 1, len(CONTACTS)):
+            if random.random() < 0.55:
+                kanten.append((
+                    CONTACTS[idx_a][0],
+                    CONTACTS[idx_b][0],
+                    random.randint(2, 25),
+                    random.choice(["mails", "kalender"]),
+                    "2026-10-09",
+                ))
     cur.executemany("""
         INSERT INTO graph_kanten (person_a, person_b, gewicht, quelle, letzte_interaktion)
         VALUES (?, ?, ?, ?, ?)
-    """, [
-        ("Anna Weber", "Max Mustermann", 14, "mails", "2026-10-09"),
-        ("Max Mustermann", "Dr. Lukas Meyer", 9, "mails", "2026-10-08"),
-        ("Sarah Lindner", "Max Mustermann", 6, "kalender", "2026-10-07"),
-    ])
+    """, kanten)
 
     cur.executemany("""
         INSERT INTO graph_cluster (person, cluster_id, zentralitaet)
         VALUES (?, ?, ?)
     """, [
-        ("Anna Weber", 1, 0.85),
-        ("Max Mustermann", 1, 0.92),
-        ("Dr. Lukas Meyer", 2, 0.61),
-        ("Sarah Lindner", 3, 0.54),
+        (c[0], (i % 3) + 1, round(random.uniform(0.45, 0.95), 2))
+        for i, c in enumerate(CONTACTS)
     ])
 
     cur.executemany("""
         INSERT INTO topics (cluster_id, label, keywords, doc_count)
         VALUES (?, ?, ?, ?)
     """, [
-        (1, "API & Plattform-Architektur", "api,gateway,aurora,spec", 12),
-        (2, "Cloud Migration & Infrastruktur", "cloud,migration,cluster,lasttest", 9),
-        (3, "Budget & Controlling", "budget,q4,lizenzen,freigabe", 5),
+        (1, "API & Plattform-Architektur", "api,gateway,aurora,spec,mcp", 18),
+        (2, "Cloud Migration & Infrastruktur", "cloud,migration,cluster,lasttest,dns", 16),
+        (3, "Security, Budget & Governance", "security,mtls,budget,q4,dsgvo", 16),
     ])
 
     conn.commit()
     conn.close()
+    return archiv_mails, archiv_docs
 
 
-def create_archiv_db(db_path: Path) -> None:
+def create_archiv_db(db_path: Path, archiv_mails: list[tuple], archiv_docs: list[tuple]) -> None:
     if db_path.exists():
         db_path.unlink()
 
@@ -378,16 +418,11 @@ def create_archiv_db(db_path: Path) -> None:
         CREATE VIRTUAL TABLE fts_onenote USING fts5(notizbuch, seite, inhalt, content='onenote_volltext', content_rowid='id');
     """)
 
-    cur.executemany("""
-        INSERT INTO mails_volltext (id, subject, body, sender_name, date)
-        VALUES (?, ?, ?, ?, ?)
-    """, [
-        (1, "API-Gateway Spezifikation für Projekt Aurora", "Hallo zusammen, ich habe die finale OpenAPI-Spezifikation für Projekt Aurora im Ordner abgelegt.", "Anna Weber", "2026-10-09 09:15:00"),
-        (2, "Status-Update: Cloud Migration 2026 - Meilenstein 2", "Die Test-Cluster in Frankfurt laufen stabil. Nächste Woche starten wir mit der Lasttest-Phase.", "Max Mustermann", "2026-10-08 14:30:00"),
-        (3, "Freigabe Q4 Budgetentwurf", "Bitte sendet mir bis Mittwoch eure aktualisierten Schätzungen für die Cloud-Lizenzen im Q4.", "Sarah Lindner", "2026-10-07 11:05:00"),
-    ])
+    cur.executemany("INSERT INTO mails_volltext (id, subject, body, sender_name, date) VALUES (?, ?, ?, ?, ?)", archiv_mails)
+    cur.executemany("INSERT INTO dokumente_volltext (id, dateiname, pfad, rohtext) VALUES (?, ?, ?, ?)", archiv_docs)
 
     cur.execute("INSERT INTO fts_mails(fts_mails) VALUES('rebuild')")
+    cur.execute("INSERT INTO fts_dokumente(fts_dokumente) VALUES('rebuild')")
     conn.commit()
     conn.close()
 
@@ -397,7 +432,8 @@ def create_tageskontext() -> None:
     (TAGESKONTEXT_DIR / "aktuell.md").write_text(
         "# Tageskontext (Demo)\n\n"
         "- **Fokus:** Projekt Aurora API-Review & Cloud Migration Lasttests\n"
-        "- **Nächste Termine:** Aurora Architecture Review (12.10.), Cloud Migration Sync (13.10.)\n",
+        "- **Aktive Projekte:** 6 (inkl. Zero Trust Rollout, Data Lakehouse, KI-Assistenz Pilot)\n"
+        "- **Datenbestand:** 350 Demo-Mails, 50 Demo-Dokumente, 24 Termine\n",
         encoding="utf-8",
     )
     (TAGESKONTEXT_DIR / "llm_config.json").write_text(
@@ -416,7 +452,7 @@ def create_tageskontext() -> None:
 
 if __name__ == "__main__":
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    create_kontext_db(KONTEXT_DB)
-    create_archiv_db(ARCHIV_DB)
+    archiv_mails, archiv_docs = create_kontext_db(KONTEXT_DB)
+    create_archiv_db(ARCHIV_DB, archiv_mails, archiv_docs)
     create_tageskontext()
-    print("Dummy-Datenbanken und Tageskontext erfolgreich erstellt.")
+    print("Dummy-Datenbanken (350 Mails, 50 Dokumente) erfolgreich erstellt.")
